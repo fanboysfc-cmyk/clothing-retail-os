@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { NAVIGATION, escapeHtml, filterRows, formatCurrency, getCurrentPage } from "../src/core.js";
+
+test("navigation includes the required operational areas", () => {
+  const labels = NAVIGATION.map(({ label }) => label);
+  for (const expected of ["Overview", "Products", "Inventory", "POS", "Purchasing", "Reports", "Receipts", "Customers", "Suppliers", "AI Assistant"]) {
+    assert.ok(labels.includes(expected), `Missing navigation item: ${expected}`);
+  }
+});
+
+test("page selection falls back safely for unknown routes", () => {
+  assert.equal(getCurrentPage("#inventory"), "inventory");
+  assert.equal(getCurrentPage("#/reports"), "reports");
+  assert.equal(getCurrentPage("#/unknown"), "overview");
+});
+
+test("search is case-insensitive and safely handles apostrophes and missing fields", () => {
+  const rows = [{ name: "Ama O'Neil", email: "Ama@example.test" }, { name: "Kojo", email: null }];
+  assert.deepEqual(filterRows(rows, "AMA", ["name", "email"]), [rows[0]]);
+  assert.deepEqual(filterRows(rows, "o'neil", ["name"]), [rows[0]]);
+  assert.deepEqual(filterRows(rows, "no match", ["name", "email"]), []);
+  assert.deepEqual(filterRows(rows, " ", ["name"]), rows);
+});
+
+test("HTML escaping protects text inserted into page templates", () => {
+  assert.equal(escapeHtml(`<img src=x onerror='alert("x")'>`), "&lt;img src=x onerror=&#39;alert(&quot;x&quot;)&#39;&gt;");
+});
+
+test("Ghana cedi amounts are formatted with a stable currency marker", () => {
+  assert.match(formatCurrency(4250), /GH₵/);
+  assert.match(formatCurrency(4250), /4,250/);
+});

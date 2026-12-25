@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#102D25">
+    <meta name="description" content="RetailOS is a retail operations platform for clothing businesses.">
+    <title>Overview · RetailOS</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/src/app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <a class="brand" href="#overview" aria-label="RetailOS overview">
+          <span class="brand-mark" aria-hidden="true">SP</span>
+          <span class="brand-name">RetailOS</span>
+        </a>
+        <div class="workspace-label">Workspace</div>
+        <nav class="primary-nav" id="desktop-navigation"></nav>
+        <div class="sidebar-footer">
+          <span class="environment-dot" aria-hidden="true"></span>
+          <span>Preview environment</span>
+        </div>
+      </aside>
+
+      <div class="main-column">
+        <header class="topbar">
+          <button class="icon-button sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path><path d="M9 6v12"></path></svg>
+          </button>
+          <div class="topbar-spacer"></div>
+          <button class="search-trigger" id="open-command-menu" type="button" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.2 4.2"></path></svg>
+            <span>Search pages</span><kbd>⌘ K</kbd>
+          </button>
+          <span class="topbar-divider" aria-hidden="true"></span>
+          <span class="topbar-date" id="topbar-date"></span>
+          <span class="avatar" aria-label="NYNSA TECH">NT</span>
+        </header>
+
+        <main class="main-content" id="main-content" tabindex="-1"></main>
+      </div>
+    </div>
+
+    <nav class="mobile-navigation" id="mobile-navigation" aria-label="Mobile navigation"></nav>
+    <dialog class="command-dialog" id="command-dialog" aria-labelledby="command-title">
+      <div class="command-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.2 4.2"></path></svg>
+        <label class="visually-hidden" id="command-title" for="command-input">Search pages</label>
+        <input id="command-input" type="search" placeholder="Search pages…" autocomplete="off">
+        <kbd>ESC</kbd>
+      </div>
+      <div class="command-results" id="command-results"></div>
+    </dialog>
+    <dialog class="mobile-menu-dialog" id="mobile-menu-dialog" aria-labelledby="mobile-menu-title">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-heading">
+        <h2 id="mobile-menu-title">Workspace</h2>
+        <button class="icon-button" type="button" data-close-mobile-menu aria-label="Close navigation">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg>
+        </button>
+      </div>
+      <nav class="mobile-menu-links" id="mobile-menu-links" aria-label="All pages"></nav>
+    </dialog>
+    <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+  </body>
+</html>
