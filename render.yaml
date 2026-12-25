@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: clothing-retail-os-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: python -m pip install --upgrade pip && python -m pip install -r backend/requirements.txt
+    startCommand: python -m uvicorn backend.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: SUPABASE_URL
+        value: https://nhiqjhskepffduwmrggs.supabase.co
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: RETAILOS_WEB_ORIGIN
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

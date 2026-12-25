@@ -6,6 +6,9 @@
   "description": "Retail operations frontend foundation",
   "scripts": {
     "test": "node --test",
-    "serve": "python3 -m http.server 8000"
+    "serve": "python -m http.server 8000",
+    "backend": "python -m uvicorn backend.app:app --host 127.0.0.1 --port 8001",
+    "supabase:push": "supabase db push",
+    "supabase:status": "supabase projects list"
   }
 }
