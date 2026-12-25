@@ -233,6 +233,11 @@ async function renderProducts() {
     data("categories", { select: "*", order: "name.asc" }),
     data("product_variants", { select: "*", order: "sku.asc" }),
   ]);
+  const productsWithImages = await Promise.all(products.map(async (product) => {
+    if (!product.image_path) return { ...product, signed_image_url: "" };
+    const { data: signed } = await supabase.storage.from("product-images").createSignedUrl(product.image_path, 3600);
+    return { ...product, signed_image_url: signed?.signedUrl || "" };
+  }));
   const productFields = (initial = null) => [
     { name: "name", label: "Product name", required: true },
     { name: "base_sku", label: "Base SKU", required: true },
@@ -268,6 +273,7 @@ async function renderProducts() {
   const action = `<div class="heading-actions"><button class="button secondary" id="add-variant" type="button">${icon("plus")} Variant</button><button class="button primary" id="add-product" type="button">${icon("plus")} Product</button></div>`;
   return `${pageHeader("Products", "Catalogue", "Manage products and clothing variants.", action)}
     <section class="panel listing-panel"><div class="listing-toolbar"><label class="table-search">${icon("search")}<input id="table-search" type="search" placeholder="Search products" autocomplete="off"></label><span class="table-count">${products.length} products</span></div>
+      ${productsWithImages.length ? `<div class="product-photo-grid">${productsWithImages.map((product)=>`<article class="product-photo-card">${product.signed_image_url ? `<img src="${escapeHtml(product.signed_image_url)}" alt="${escapeHtml(product.name)}">` : `<div class="product-photo-placeholder">${icon("tag")}</div>`}<div><strong>${escapeHtml(product.name)}</strong><span><code>${escapeHtml(product.base_sku)}</code></span></div></article>`).join("")}</div>` : ""}
       ${renderRows(products, ["name", "base_sku"], [
         ["Name", "name"], ["Base SKU", "base_sku"], ["Status", "is_active"],
       ], "products", (row) => openRecord("Edit product", productFields(row), row, async (values) => {
