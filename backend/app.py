@@ -36,8 +36,13 @@ app.add_middleware(
 
 
 @app.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok", "environment": os.getenv("ENVIRONMENT", "development")}
+async def health() -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "environment": os.getenv("ENVIRONMENT", "development"),
+        "supabase_configured": bool(SUPABASE_ANON_KEY),
+        "groq_configured": bool(GROQ_API_KEY),
+    }
 
 
 async def authenticated_user(authorization: str = Header(...)) -> dict[str, Any]:
