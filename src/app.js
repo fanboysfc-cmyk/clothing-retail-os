@@ -46,6 +46,23 @@ function toast(message, kind = "success") {
   window.setTimeout(() => node.remove(), 4200);
 }
 
+function userFacingError(error, fallback = "The action could not be completed. Please check the details and try again.") {
+  const message = String(error?.message || "").trim();
+  const safeMessages = [
+    "Email or password is incorrect",
+    "Password must be 12+ characters with uppercase, lowercase, number and symbol",
+    "Passwords do not match",
+    "Too many authentication attempts. Try again later.",
+    "Account creation is temporarily rate limited. Try again shortly.",
+    "The account could not be created",
+    "If the account exists, password reset instructions will be sent.",
+    "Account created. Continue to shop setup.",
+    "A unique Idempotency-Key header is required",
+    "Allow pop-ups to print the receipt",
+  ];
+  return safeMessages.includes(message) ? message : fallback;
+}
+
 async function api(path, options = {}) {
   const headers = new Headers(options.headers || {});
   headers.set("Content-Type", "application/json");
@@ -139,7 +156,7 @@ function openRecord(title, fields, initial, submit) {
       await renderPage();
       toast(initial ? "Changes saved" : "Record created");
     } catch (error) {
-      toast(error.message, "error");
+      toast(userFacingError(error), "error");
     }
   };
 }
@@ -240,7 +257,7 @@ async function authScreen() {
         await renderPage();
         toast("Signed in securely");
       } catch (error) {
-        toast(error.message, "error");
+        toast(userFacingError(error), "error");
       } finally {
         button.disabled = false;
         button.textContent = isSignUp ? "Create account" : isReset ? "Send reset email" : "Sign in securely";
@@ -269,7 +286,7 @@ async function onboardingScreen() {
       await renderPage();
       toast("Shop setup complete");
     } catch (error) {
-      toast(error.message, "error");
+      toast(userFacingError(error), "error");
     }
   };
 }
@@ -586,7 +603,7 @@ async function renderPage() {
     document.title = `${pageMetaTitle(page)} · RetailOS`;
     bindPage(page);
   } catch (error) {
-    main.innerHTML = `<section class="panel error-state"><h1>Could not load this page</h1><p>${escapeHtml(error.message)}</p><button class="button secondary" type="button" id="retry-page">Try again</button></section>`;
+    main.innerHTML = `<section class="panel error-state"><h1>Could not load this page</h1><p>This page could not be loaded. Please try again.</p><button class="button secondary" type="button" id="retry-page">Try again</button></section>`;
     document.querySelector("#retry-page")?.addEventListener("click", renderPage);
   }
 }
@@ -632,7 +649,7 @@ function bindProductActions() {
       if (image instanceof File && image.size) {
         const path = `${membership.business_id}/${created[0].id}/${crypto.randomUUID()}-${image.name}`;
         const uploaded = await supabase.storage.from("product-images").upload(path, image);
-        if (uploaded.error) throw new Error(uploaded.error.message);
+        if (uploaded.error) throw new Error("The image could not be uploaded.");
         await updateRecord("products", created[0].id, { image_path:path });
       }
     });
@@ -677,7 +694,7 @@ function bindProductActions() {
 function bindRowActions(editHandler) {
   document.querySelectorAll("[data-edit]").forEach((button) => button.addEventListener("click", async () => {
     try { await editHandler(button.dataset.table, button.dataset.edit); }
-    catch (error) { toast(error.message, "error"); }
+    catch (error) { toast(userFacingError(error), "error"); }
   }));
   document.querySelectorAll("[data-delete]").forEach((button) => button.addEventListener("click", async () => {
     if (!window.confirm("Delete this record? This cannot be undone.")) return;
@@ -685,7 +702,7 @@ function bindRowActions(editHandler) {
       await deleteRecord(button.dataset.table, button.dataset.delete);
       toast("Record deleted");
       await renderPage();
-    } catch (error) { toast(error.message, "error"); }
+    } catch (error) { toast(userFacingError(error), "error"); }
   }));
 }
 
@@ -752,7 +769,7 @@ function bindPosActions() {
       toast(`Sale complete · ${response.receipt_number}`);
       if (response.sale_id) openReceipt(response.sale_id);
     } catch (error) {
-      toast(error.message, "error");
+      toast(userFacingError(error), "error");
       button.disabled = false;
       button.textContent = "Complete sale";
     }
@@ -899,7 +916,7 @@ function bindReceiptActions() {
       await rpc("refund_sale",{p_sale_id:button.dataset.refund,p_reason:reason.trim()});
       toast("Sale refunded and stock restored");
       await renderPage();
-    } catch(error){toast(error.message,"error");}
+    } catch(error){toast(userFacingError(error),"error");}
   }));
 }
 
@@ -978,7 +995,7 @@ async function openReceipt(saleId, print) {
       link.click();
       window.setTimeout(()=>URL.revokeObjectURL(url),30000);
     }
-  } catch (error) { toast(error.message,"error"); }
+  } catch (error) { toast(userFacingError(error, "The receipt could not be prepared. Please try again."),"error"); }
 }
 
 function bindSimpleActions(page) {
@@ -1006,20 +1023,22 @@ function bindSimpleActions(page) {
 function bindAssistantActions() {
   document.querySelector("#assistant-form")?.addEventListener("submit", async (event)=>{
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const message=String(form.get("message")).trim();
     if (!message) return;
     const messages=document.querySelector("#assistant-messages");
     messages.insertAdjacentHTML("beforeend",`<div class="assistant-message assistant-user">${escapeHtml(message)}</div>`);
-    event.currentTarget.querySelector("button").disabled=true;
+    const submitButton = formElement.querySelector("button");
+    submitButton.disabled=true;
     try {
       const response=await api("/api/v1/ai",{method:"POST",body:JSON.stringify({message})});
       messages.insertAdjacentHTML("beforeend",`<div class="assistant-message assistant-answer">${escapeHtml(response.answer)}</div>`);
-      event.currentTarget.reset();
+      formElement.reset();
     } catch(error) {
-      messages.insertAdjacentHTML("beforeend",`<div class="assistant-message assistant-error">${escapeHtml(error.message)}</div>`);
+      messages.insertAdjacentHTML("beforeend",`<div class="assistant-message assistant-error">${escapeHtml(userFacingError(error, "The assistant is temporarily unavailable. Please try again."))}</div>`);
     } finally {
-      event.currentTarget.querySelector("button").disabled=false;
+      submitButton.disabled=false;
     }
   });
 }
@@ -1081,6 +1100,6 @@ function openCommandMenu() {
 }
 
 initialize().catch((error)=>{
-  main.innerHTML=`<section class="panel error-state"><h1>RetailOS could not start</h1><p>${escapeHtml(error.message)}</p><button class="button secondary" type="button" onclick="location.reload()">Try again</button></section>`;
+  main.innerHTML=`<section class="panel error-state"><h1>RetailOS could not start</h1><p>The app could not connect to its secure services. Please try again.</p><button class="button secondary" type="button" onclick="location.reload()">Try again</button></section>`;
 });
 

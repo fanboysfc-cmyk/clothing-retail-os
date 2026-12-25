@@ -62,3 +62,11 @@ test("expense, order-line and employee access CRUD surfaces are wired", () => {
   assert.match(appSource, /Access control/);
   assert.match(appSource, /bindSettingsActions/);
 });
+
+test("assistant form keeps a stable form reference across async requests", () => {
+  const appSource = fs.readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+  assert.match(appSource, /const formElement = event\.currentTarget/);
+  assert.match(appSource, /formElement\.reset\(\)/);
+  assert.doesNotMatch(appSource, /event\.currentTarget\.reset\(\)/);
+  assert.match(appSource, /The assistant is temporarily unavailable/);
+});

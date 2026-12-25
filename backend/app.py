@@ -424,15 +424,18 @@ async def ai_assistant(request: Request, user: dict[str, Any] = Depends(authenti
             },
         ],
     }
-    async with httpx.AsyncClient(timeout=30) as client:
-        response = await client.post(
-            "https://api.groq.com/openai/v1/chat/completions",
-            headers={
-                "Authorization": f"Bearer {GROQ_API_KEY}",
-                "Content-Type": "application/json",
-            },
-            json=groq_payload,
-        )
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {GROQ_API_KEY}",
+                    "Content-Type": "application/json",
+                },
+                json=groq_payload,
+            )
+    except httpx.RequestError:
+        raise HTTPException(status_code=502, detail="The AI service is temporarily unavailable")
     if response.status_code >= 400:
         raise HTTPException(status_code=502, detail="The AI provider could not process the request")
     payload = response.json()
