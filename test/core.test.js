@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { NAVIGATION, escapeHtml, filterRows, formatCurrency, getCurrentPage } from "../src/core.js";
+import { NAVIGATION, escapeHtml, filterRows, formatCurrency, getCurrentPage, isValidEmail, isStrongPassword } from "../src/core.js";
 
 test("navigation includes the required operational areas", () => {
   const labels = NAVIGATION.map(({ label }) => label);
@@ -30,4 +30,12 @@ test("HTML escaping protects text inserted into page templates", () => {
 test("Ghana cedi amounts are formatted with a stable currency marker", () => {
   assert.match(formatCurrency(4250), /GH₵/);
   assert.match(formatCurrency(4250), /4,250/);
+});
+
+test("authentication rejects invalid email and weak passwords", () => {
+  assert.equal(isValidEmail("cashier@example.com"), true);
+  assert.equal(isValidEmail("cashier@"), false);
+  assert.equal(isValidEmail("AMA O'NEIL@example.com"), false);
+  assert.equal(isStrongPassword("AllLowercase1"), false);
+  assert.equal(isStrongPassword("StrongPassword1!"), true);
 });

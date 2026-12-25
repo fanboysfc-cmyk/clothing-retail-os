@@ -305,6 +305,12 @@ td code { color: #515b54; font-family: "JetBrains Mono", monospace; font-size: 1
 }
 .record-fields textarea { min-height: 96px; resize: vertical; }
 .auth-primary { width:100%; }
+.auth-password-hint {
+  margin: -8px 0 16px;
+  color: var(--muted);
+  font-size:11px;
+  line-height:1.45;
+}
 .auth-actions { justify-content: space-between; margin-top:16px; }
 .auth-actions button { border:0; background:transparent; color:var(--green-enterprise); cursor:pointer; }
 .record-dialog {

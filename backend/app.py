@@ -1,6 +1,10 @@
 import os
 import io
 import uuid
+import re
+import time
+import json
+from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any
 
@@ -26,13 +30,76 @@ ALLOWED_TABLES = {
 }
 
 app = FastAPI(title="Clothing Retail OS API", version="0.1.0")
+allowed_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "RETAILOS_WEB_ORIGIN",
+        "http://localhost:8000,https://clothing-retail-os.vercel.app",
+    ).split(",")
+    if origin.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[os.getenv("RETAILOS_WEB_ORIGIN", "http://localhost:8000")],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
 )
+
+AUTH_ATTEMPTS: dict[str, list[float]] = defaultdict(list)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if os.getenv("ENVIRONMENT") == "production":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
+
+
+def auth_rate_limit(request: Request, limit: int = 5, window_seconds: int = 900) -> None:
+    ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "unknown").split(",")[0].strip()
+    now = time.monotonic()
+    events = [timestamp for timestamp in AUTH_ATTEMPTS[ip] if now - timestamp < window_seconds]
+    if len(events) >= limit:
+        raise HTTPException(status_code=429, detail="Too many authentication attempts. Try again later.")
+    events.append(now)
+    AUTH_ATTEMPTS[ip] = events
+
+
+def validate_email(email: str) -> str:
+    email = email.strip().lower()
+    if len(email) > 254 or not re.fullmatch(r"^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}$", email):
+        raise HTTPException(status_code=422, detail="Enter a valid email address")
+    return email
+
+
+def validate_password(password: str) -> None:
+    if (
+        len(password) < 12
+        or not re.search(r"[a-z]", password)
+        or not re.search(r"[A-Z]", password)
+        or not re.search(r"\d", password)
+        or not re.search(r"[^A-Za-z0-9]", password)
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Password must be 12+ characters with uppercase, lowercase, number and symbol",
+        )
+
+
+async def read_json(request: Request) -> dict[str, Any]:
+    try:
+        body = await request.json()
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise HTTPException(status_code=422, detail="Request body must be valid JSON")
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=422, detail="Request body must be a JSON object")
+    return body
 
 
 @app.get("/health")
@@ -73,6 +140,74 @@ async def public_config() -> dict[str, str]:
     return {"supabase_url": SUPABASE_URL, "supabase_anon_key": SUPABASE_ANON_KEY}
 
 
+@app.post("/api/v1/auth/login")
+async def auth_login(request: Request) -> dict[str, Any]:
+    auth_rate_limit(request)
+    body = await read_json(request)
+    email = validate_email(str(body.get("email", "")))
+    password = str(body.get("password", ""))
+    if not password or len(password) > 128:
+        raise HTTPException(status_code=422, detail="Enter your password")
+    async with httpx.AsyncClient(timeout=15) as client:
+        response = await client.post(
+            f"{SUPABASE_URL}/auth/v1/token?grant_type=password",
+            headers={
+                "apikey": SUPABASE_ANON_KEY,
+                "Content-Type": "application/json",
+            },
+            json={"email": email, "password": password},
+        )
+    if response.status_code >= 400:
+        raise HTTPException(status_code=401, detail="Email or password is incorrect")
+    return response.json()
+
+
+@app.post("/api/v1/auth/signup")
+async def auth_signup(request: Request) -> dict[str, Any]:
+    auth_rate_limit(request)
+    body = await read_json(request)
+    email = validate_email(str(body.get("email", "")))
+    password = str(body.get("password", ""))
+    validate_password(password)
+    async with httpx.AsyncClient(timeout=15) as client:
+        response = await client.post(
+            f"{SUPABASE_URL}/auth/v1/signup",
+            headers={
+                "apikey": SUPABASE_ANON_KEY,
+                "Content-Type": "application/json",
+            },
+            json={"email": email, "password": password},
+        )
+    if response.status_code >= 400:
+        provider = response.json() if response.headers.get("content-type", "").startswith("application/json") else {}
+        code = provider.get("error_code")
+        if code in {"email_address_invalid", "weak_password", "signup_disabled"}:
+            raise HTTPException(status_code=400, detail="The account could not be created")
+        raise HTTPException(status_code=400, detail="The account could not be created")
+    return {
+        "message": "If account registration is available, check email to confirm the account.",
+        "user": response.json().get("user"),
+    }
+
+
+@app.post("/api/v1/auth/reset")
+async def auth_reset(request: Request) -> dict[str, str]:
+    auth_rate_limit(request)
+    body = await read_json(request)
+    email = validate_email(str(body.get("email", "")))
+    redirect_to = os.getenv("RETAILOS_WEB_ORIGIN", "https://clothing-retail-os.vercel.app").split(",")[0].strip()
+    async with httpx.AsyncClient(timeout=15) as client:
+        await client.post(
+            f"{SUPABASE_URL}/auth/v1/recover",
+            headers={
+                "apikey": SUPABASE_ANON_KEY,
+                "Content-Type": "application/json",
+            },
+            json={"email": email, "redirect_to": redirect_to},
+        )
+    return {"message": "If the account exists, password reset instructions will be sent."}
+
+
 def supabase_headers(authorization: str) -> dict[str, str]:
     return {
         "apikey": SUPABASE_ANON_KEY,
@@ -84,7 +219,7 @@ def supabase_headers(authorization: str) -> dict[str, str]:
 @app.post("/api/v1/bootstrap")
 async def bootstrap(request: Request, user: dict[str, Any] = Depends(authenticated_user)) -> dict[str, Any]:
     authorization = request.headers["Authorization"]
-    body = await request.json()
+    body = await read_json(request)
     async with httpx.AsyncClient(timeout=15) as client:
         response = await client.post(
             f"{SUPABASE_URL}/rest/v1/rpc/bootstrap_business",
@@ -105,7 +240,7 @@ async def call_rpc(function_name: str, request: Request, user: dict[str, Any] = 
     if function_name not in allowed:
         raise HTTPException(status_code=404, detail="Function not available")
     authorization = request.headers["Authorization"]
-    body = await request.json()
+    body = await read_json(request)
     async with httpx.AsyncClient(timeout=15) as client:
         response = await client.post(
             f"{SUPABASE_URL}/rest/v1/rpc/{function_name}",
@@ -159,7 +294,7 @@ async def insert_data(
     if table in {"sales", "sale_items", "payments", "receipts", "inventory_movements", "inventory_balances"}:
         raise HTTPException(status_code=403, detail="Use the server-confirmed transaction API")
     authorization = request.headers["Authorization"]
-    body = await request.json()
+    body = await read_json(request)
     async with httpx.AsyncClient(timeout=15) as client:
         response = await client.post(
             f"{SUPABASE_URL}/rest/v1/{table}",
@@ -184,7 +319,7 @@ async def update_data(
     if table in {"sales", "sale_items", "payments", "receipts", "inventory_movements", "inventory_balances"}:
         raise HTTPException(status_code=403, detail="Use the server-confirmed transaction API")
     authorization = request.headers["Authorization"]
-    body = await request.json()
+    body = await read_json(request)
     async with httpx.AsyncClient(timeout=15) as client:
         response = await client.patch(
             f"{SUPABASE_URL}/rest/v1/{table}",
@@ -246,7 +381,7 @@ async def get_business_context(authorization: str) -> dict[str, Any]:
 async def ai_assistant(request: Request, user: dict[str, Any] = Depends(authenticated_user)) -> dict[str, Any]:
     if not GROQ_API_KEY:
         raise HTTPException(status_code=503, detail="Groq AI is not configured")
-    body = await request.json()
+    body = await read_json(request)
     prompt = str(body.get("message", "")).strip()
     if not prompt:
         raise HTTPException(status_code=422, detail="A question is required")
@@ -397,7 +532,7 @@ async def create_sale(request: Request, user: dict[str, Any] = Depends(authentic
     idempotency_key = request.headers.get("Idempotency-Key")
     if not idempotency_key or len(idempotency_key) > 128:
         raise HTTPException(status_code=400, detail="A unique Idempotency-Key header is required")
-    body = await request.json()
+    body = await read_json(request)
     required = {"business_id", "branch_id", "location_id", "receipt_number", "items", "payments"}
     missing = sorted(required.difference(body))
     if missing:

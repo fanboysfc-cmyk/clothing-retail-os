@@ -142,32 +142,68 @@ async function authScreen() {
     <h1>Sign in</h1><p>Use your authorised employee account.</p>
     <form id="auth-form">
       <label>Email<input id="auth-email" name="email" type="email" autocomplete="email" required></label>
-      <label>Password<input id="auth-password" name="password" type="password" autocomplete="current-password" minlength="6" required></label>
-      <button class="button primary auth-primary" type="submit">Sign in</button>
+      <label>Password<input id="auth-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></label>
+      <p class="auth-password-hint">Passwords require 12+ characters, uppercase, lowercase, number and symbol.</p>
+      <button class="button primary auth-primary" type="submit">Sign in securely</button>
     </form>
     <div class="auth-actions"><button type="button" id="auth-create">Create account</button><button type="button" id="auth-reset">Reset password</button></div>
   </section>`;
   document.querySelector("#auth-form").onsubmit = async (event) => {
-    event.preventEvent?.();
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email")).trim();
     const password = String(form.get("password"));
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) toast(error.message, "error");
+    const button = event.currentTarget.querySelector("button");
+    button.disabled = true;
+    button.textContent = "Signing in…";
+    try {
+      const response = await api("/api/v1/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      });
+      await supabase.auth.setSession({
+        access_token: response.access_token,
+        refresh_token: response.refresh_token,
+      });
+      session = await supabase.auth.getSession().then((result) => result.data.session);
+      await loadWorkspace();
+      await renderPage();
+      toast("Signed in securely");
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      const passwordInput = document.querySelector("#auth-password");
+      if (passwordInput) passwordInput.value = "";
+      button.disabled = false;
+      button.textContent = "Sign in securely";
+    }
   };
   document.querySelector("#auth-create").onclick = async () => {
     const email = document.querySelector("#auth-email").value.trim();
     const password = document.querySelector("#auth-password").value;
-    if (!email || password.length < 6) return toast("Enter an email and a password of at least 6 characters.", "error");
-    const { error } = await supabase.auth.signUp({ email, password });
-    toast(error ? error.message : "Account created. Check email if confirmation is required.", error ? "error" : "success");
+    try {
+      const response = await api("/api/v1/auth/signup", {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      });
+      toast(response.message);
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      document.querySelector("#auth-password").value = "";
+    }
   };
   document.querySelector("#auth-reset").onclick = async () => {
     const email = document.querySelector("#auth-email").value.trim();
-    if (!email) return toast("Enter your email address first.", "error");
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
-    toast(error ? error.message : "Password reset email sent.", error ? "error" : "success");
+    try {
+      const response = await api("/api/v1/auth/reset", {
+        method: "POST",
+        body: JSON.stringify({ email }),
+      });
+      toast(response.message);
+    } catch (error) {
+      toast(error.message, "error");
+    }
   };
 }
 

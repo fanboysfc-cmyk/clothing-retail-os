@@ -45,3 +45,16 @@ export function getCurrentPage(hash) {
   const requestedPage = hash.replace(/^#\/?/, "");
   return NAVIGATION.some(({ id }) => id === requestedPage) ? requestedPage : "overview";
 }
+
+export function isValidEmail(email) {
+  return /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(String(email).trim());
+}
+
+export function isStrongPassword(password) {
+  const value = String(password);
+  return value.length >= 12
+    && /[a-z]/.test(value)
+    && /[A-Z]/.test(value)
+    && /\d/.test(value)
+    && /[^A-Za-z0-9]/.test(value);
+}

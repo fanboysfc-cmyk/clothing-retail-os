@@ -15,6 +15,11 @@ begin
   if v_user is null then
     raise exception 'authentication required';
   end if;
+  if exists (
+    select 1 from public.memberships where user_id = v_user
+  ) then
+    raise exception 'account already belongs to a business';
+  end if;
   if p_business_name is null or length(btrim(p_business_name)) < 2 then
     raise exception 'business name is required';
   end if;
