@@ -72,6 +72,16 @@
     <dialog class="record-dialog" id="record-dialog" aria-labelledby="record-dialog-title">
       <form id="record-form"></form>
     </dialog>
+    <dialog class="guide-dialog" id="guide-dialog" aria-labelledby="guide-title">
+      <div class="sheet-heading">
+        <div>
+          <div class="eyebrow">System guide</div>
+          <h2 id="guide-title">How RetailOS works</h2>
+        </div>
+        <button class="icon-button" type="button" data-close-guide aria-label="Close system guide">×</button>
+      </div>
+      <div id="guide-content" class="guide-content"></div>
+    </dialog>
     <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
   </body>
 </html>

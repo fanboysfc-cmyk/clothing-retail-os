@@ -325,6 +325,25 @@ td code { color: #515b54; font-family: "JetBrains Mono", monospace; font-size: 1
 }
 .record-fields { margin-top:16px; }
 .dialog-actions { justify-content:flex-end; padding-top:8px; }
+.settings-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:20px; }
+.guide-dialog {
+  width:min(760px, calc(100vw - 32px));
+  max-height:min(82vh, 760px);
+  overflow:auto;
+  padding:20px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:var(--white);
+  color:var(--charcoal);
+  box-shadow:0 18px 60px #102d2530;
+}
+.guide-dialog .sheet-heading { align-items:flex-start; }
+.guide-content { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:20px; }
+.guide-section { display:grid; align-content:start; gap:8px; }
+.guide-section h3 { margin:0 0 4px; font-size:16px; }
+.guide-item { padding:12px; border:1px solid var(--border); border-radius:8px; background:var(--surface-subtle); }
+.guide-item strong { display:block; margin-bottom:5px; color:var(--green-forest); font-size:13px; }
+.guide-item p { margin:0; color:var(--muted); font-size:12px; line-height:1.55; }
 .subsection-title { margin:24px 0 12px; font-size:18px; }
 .destructive { color:var(--error); }
 .row-actions { justify-content:flex-end; }
@@ -408,6 +427,8 @@ td code { color: #515b54; font-family: "JetBrains Mono", monospace; font-size: 1
   .product-photo-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .product-photo-card img,
   .product-photo-placeholder { height:140px; }
+  .guide-dialog { padding:16px; }
+  .guide-content { grid-template-columns:1fr; gap:12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

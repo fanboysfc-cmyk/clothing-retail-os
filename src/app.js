@@ -576,7 +576,10 @@ async function renderSettings() {
       role:values.role,
       is_active:values.is_active==="true",
     })) : null)}
-    <button class="button secondary" id="sign-out" type="button">Sign out</button></section>`;
+    <div class="settings-actions">
+      <button class="button secondary" id="open-system-guide" type="button">Open system guide</button>
+      <button class="button secondary" id="sign-out" type="button">Sign out</button>
+    </div></section>`;
 }
 
 async function renderPage() {
@@ -947,7 +950,46 @@ function bindReportsActions() {
   });
 }
 
+function openSystemGuide() {
+  const guide = [
+    ["Overview", "Shows live counts and current shop activity. Its figures come from Supabase records; it does not use illustrative business totals."],
+    ["Products", "Creates and edits the main catalogue record, base SKU, category, description and private clothing image. Product variants have separate SKUs, sizes, colours and prices."],
+    ["Inventory", "Tracks stock by product variant and stock location. Managers can create audited adjustments; every change is written to the append-only inventory movements ledger."],
+    ["POS", "Builds a sales basket, checks available quantity and calls the server-confirmed complete_sale transaction. The server rechecks stock, payment totals, stock changes and receipt issuance; the browser cannot confirm a sale by itself."],
+    ["Purchasing", "Creates supplier purchase orders, order lines and delivery receipts. Partial receiving updates the order and stock once per server-confirmed goods receipt."],
+    ["Receipts", "Shows completed or refunded server-issued receipts. RetailOS generates a downloadable PDF and supports opening the document for printing."],
+    ["Customers", "Stores customer names and contact details under the current business. Access is limited by RLS and the customer can be added, edited or deleted according to role."],
+    ["Suppliers", "Stores supplier profiles and purchase relationships. Supplier records are business-scoped and managed through role-checked API operations."],
+    ["Reports", "Calculates sales, expenses and stock totals from verified database records. It provides no fabricated chart or preview data."],
+    ["AI Assistant", "Uses openai/gpt-oss-20b through Groq only from the backend. It receives aggregate, permission-checked context and cannot read arbitrary database tables or execute sales, refunds or stock changes."],
+    ["Settings", "Shows account, business and branch status. Owners can review employee memberships and change role or active status. Sign-out ends the Supabase session."],
+  ];
+  const architecture = [
+    ["Frontend", "HTML, CSS and JavaScript run on Vercel. It calls only the FastAPI backend for protected operations and Supabase Auth for identity sessions."],
+    ["Backend", "FastAPI on Render validates authentication, rate limits auth operations, applies secure headers, allows only known API operations and communicates with Supabase."],
+    ["Database", "Supabase PostgreSQL stores the business, branch, catalogue, ledger, sales, payments, receipts and audit records. Row-level security limits every read and write."],
+    ["Storage", "Private product-images storage is used for clothing photography. Files are uploaded and signed only for authorized business users."],
+    ["Transactions", "The inventory and sales RPCs run in PostgreSQL transactions. Idempotency keys prevent duplicate sales and append-only movements preserve stock history."],
+    ["Security", "Strong passwords, rate limiting, secure headers, CORS allow-listing, RLS, RBAC, audit logs, private storage and server-confirmed financial operations protect the system."],
+  ];
+  document.querySelector("#guide-content").innerHTML = `
+    <section class="guide-section"><h3>Business modules</h3>
+      ${guide.map(([title, text]) => `<article class="guide-item"><strong>${escapeHtml(title)}</strong><p>${escapeHtml(text)}</p></article>`).join("")}
+    </section>
+    <section class="guide-section"><h3>Technical components</h3>
+      ${architecture.map(([title, text]) => `<article class="guide-item"><strong>${escapeHtml(title)}</strong><p>${escapeHtml(text)}</p></article>`).join("")}
+    </section>`;
+  document.querySelector("#guide-dialog").showModal();
+  document.querySelector("#guide-dialog").onclick = (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+  };
+}
+
 function bindSettingsActions() {
+  document.querySelector("#open-system-guide")?.addEventListener("click", openSystemGuide);
+  document.querySelectorAll("[data-close-guide]").forEach((button) => {
+    button.addEventListener("click", () => document.querySelector("#guide-dialog").close());
+  });
   document.querySelector("#sign-out")?.addEventListener("click", async () => {
     await supabase.auth.signOut();
   });

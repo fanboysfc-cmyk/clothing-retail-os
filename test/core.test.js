@@ -70,3 +70,12 @@ test("assistant form keeps a stable form reference across async requests", () =>
   assert.doesNotMatch(appSource, /event\.currentTarget\.reset\(\)/);
   assert.match(appSource, /The assistant is temporarily unavailable/);
 });
+
+test("system guide explains business and technical components", () => {
+  const appSource = fs.readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+  const htmlSource = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(appSource, /function openSystemGuide/);
+  assert.match(appSource, /Technical components/);
+  assert.match(htmlSource, /How RetailOS works/);
+  assert.match(htmlSource, /id="guide-dialog"/);
+});
