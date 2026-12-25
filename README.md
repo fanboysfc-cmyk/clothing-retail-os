@@ -69,4 +69,11 @@ Do not use the database password or service-role key stored outside the reposito
 
 ## Deployment status
 
+Live deployment surfaces:
+
+- Frontend: https://clothing-retail-os.vercel.app
+- Backend API: https://clothing-retail-os-api.onrender.com
+- Backend health: https://clothing-retail-os-api.onrender.com/health
+- API documentation: https://clothing-retail-os-api.onrender.com/docs
+
 This foundation is not release-ready. The remaining blockers are end-to-end UI/API integration, live authentication enrollment, business onboarding, payment reconciliation, Groq orchestration, automated test coverage, environment-specific CI/CD, backups and restore verification, monitoring and rollout/rollback procedures.
