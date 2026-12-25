@@ -54,3 +54,11 @@ test("CRUD requests send an object and modal close handlers are present", () => 
   assert.doesNotMatch(appSource, /JSON\.stringify\(\[values\]\)/);
   assert.match(appSource, /recordForm\.querySelectorAll\("\[data-close-record\]"\)/);
 });
+
+test("expense, order-line and employee access CRUD surfaces are wired", () => {
+  const appSource = fs.readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+  assert.match(appSource, /<h2>Expenses<\/h2>/);
+  assert.match(appSource, /purchase_order_items/);
+  assert.match(appSource, /Access control/);
+  assert.match(appSource, /bindSettingsActions/);
+});

@@ -106,7 +106,11 @@ function pageHeader(title, eyebrow, subtitle, action = "") {
 function openRecord(title, fields, initial, submit) {
   recordForm.innerHTML = `<div class="sheet-heading"><h2 id="record-dialog-title">${escapeHtml(title)}</h2><button class="icon-button" type="button" data-close-record aria-label="Close">×</button></div>
     <div class="record-fields">${fields.map((field) => {
-      const value = initial?.[field.name] ?? "";
+      let value = initial?.[field.name] ?? "";
+      if (field.type === "datetime-local" && value) {
+        const date = new Date(value);
+        if (!Number.isNaN(date.getTime())) value = date.toISOString().slice(0, 16);
+      }
       if (field.type === "select") {
         return `<label>${escapeHtml(field.label)}<select name="${escapeHtml(field.name)}" ${field.required ? "required" : ""}>
           <option value="">Select ${escapeHtml(field.label.toLowerCase())}</option>
@@ -456,10 +460,11 @@ async function renderSimpleEntity(title, subtitle, table, columns, fields) {
 }
 
 async function renderPurchasing() {
-  const [orders, suppliers, variants] = await Promise.all([
+  const [orders, suppliers, variants, orderItems] = await Promise.all([
     data("purchase_orders", { select: "*", order: "created_at.desc" }),
     data("suppliers", { select:"*", order:"name.asc" }),
     data("product_variants", { select:"*", order:"sku.asc" }),
+    data("purchase_order_items", { select:"*" }),
   ]);
   const action = `<button class="button primary" id="add-purchase-order" type="button">${icon("plus")} Purchase order</button>`;
   return `${pageHeader("Purchasing", "Procurement", "Create purchase orders and record partial or complete deliveries.", action)}
@@ -473,13 +478,30 @@ async function renderPurchasing() {
     <h2 class="subsection-title">Order lines</h2>
     ${orders.length ? `<button class="button secondary" id="add-order-line" type="button">${icon("plus")} Add order line</button>` : ""}
     ${orders.length ? `<button class="button secondary" id="receive-order" type="button">Record delivery</button>` : ""}
+    ${renderRows(orderItems.map((item) => ({
+      ...item,
+      order_reference: orders.find((order) => order.id === item.purchase_order_id)?.reference || "",
+      variant_sku: variants.find((variant) => variant.id === item.variant_id)?.sku || "",
+    })), ["order_reference", "variant_sku"], [
+      ["Order", "order_reference"],
+      ["Variant", "variant_sku"],
+      ["Ordered", "ordered_quantity"],
+      ["Received", "received_quantity"],
+      ["Unit cost", "unit_cost"],
+    ], "purchase_order_items", (row) => openRecord("Edit order line", [
+      { name:"ordered_quantity", label:"Ordered quantity", type:"number", required:true, min:1, step:"1" },
+      { name:"unit_cost", label:"Unit cost", type:"number", required:true, min:0, step:"0.01" },
+    ], row, async (values) => updateRecord("purchase_order_items", row.id, {
+      ordered_quantity:Number(values.ordered_quantity),
+      unit_cost:Number(values.unit_cost),
+    })))}
     </section>`;
 }
 
 async function renderReports() {
   const [sales, expenses, inventory] = await Promise.all([
     data("sales", { select:"status,total,completed_at", status:"eq.completed" }),
-    data("expenses", { select:"amount,incurred_at" }),
+    data("expenses", { select:"*", order:"incurred_at.desc" }),
     data("inventory_balances", { select:"quantity" }),
   ]);
   const salesTotal = sales.reduce((sum, item) => sum + Number(item.total || 0), 0);
@@ -487,7 +509,18 @@ async function renderReports() {
   const units = inventory.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
   const action = `<button class="button primary" id="add-expense" type="button">${icon("plus")} Expense</button>`;
   return `${pageHeader("Reports", "Business intelligence", "Reporting based only on current business records.", action)}
-    <section class="report-cards"><div><span>Gross sales</span><strong>${formatCurrency(salesTotal)}</strong></div><div><span>Expenses</span><strong>${formatCurrency(expenseTotal)}</strong></div><div><span>Units in stock</span><strong>${units}</strong></div></section>`;
+    <section class="report-cards"><div><span>Gross sales</span><strong>${formatCurrency(salesTotal)}</strong></div><div><span>Expenses</span><strong>${formatCurrency(expenseTotal)}</strong></div><div><span>Units in stock</span><strong>${units}</strong></div></section>
+    <section class="panel listing-panel"><h2>Expenses</h2>${renderRows(expenses, ["category","description"], [
+      ["Category","category"],["Description","description"],["Amount","amount"],["Incurred","incurred_at"],
+    ], "expenses", (row) => openRecord("Edit expense",[
+      {name:"category",label:"Category",required:true},
+      {name:"description",label:"Description",type:"textarea"},
+      {name:"amount",label:"Amount",type:"number",required:true,min:0,step:"0.01"},
+      {name:"incurred_at",label:"Incurred date",type:"datetime-local"},
+    ], row, async(values)=>{
+      if (values.incurred_at) values.incurred_at=new Date(values.incurred_at).toISOString();
+      await updateRecord("expenses",row.id,{...values,amount:Number(values.amount)});
+    }))}</section>`;
 }
 
 async function renderAssistant() {
@@ -499,10 +532,33 @@ async function renderAssistant() {
 
 async function renderSettings() {
   const me = await api("/api/v1/me");
+  const memberships = await data("memberships", { select:"*", order:"created_at.asc" });
+  const profiles = await data("profiles", { select:"id,display_name" });
+  const profileMap = new Map(profiles.map((profile) => [profile.id, profile.display_name]));
   return `${pageHeader("Settings", "Administration", "Account and environment status.", "")}
     <section class="panel settings-panel"><h2>Account</h2><div class="setting-row"><div><strong>Email</strong><span>${escapeHtml(me.email || "")}</span></div></div>
     <div class="setting-row"><div><strong>Business</strong><span>${escapeHtml(business?.name || "Not configured")}</span></div></div>
     <div class="setting-row"><div><strong>Branch</strong><span>${escapeHtml(branch?.name || "Not configured")}</span></div></div>
+    <h2 class="subsection-title">Access control</h2>
+    ${renderRows(memberships.map((item)=>({
+      ...item,
+      employee_name: profileMap.get(item.user_id) || item.user_id,
+    })), ["employee_name","role"], [
+      ["Employee","employee_name"],["Role","role"],["Active","is_active"],
+    ], "memberships", membership.role==="owner" ? (row)=>openRecord("Edit employee access",[
+      {name:"role",label:"Role",type:"select",required:true,options:[
+        {value:"owner",label:"Owner"},
+        {value:"manager",label:"Manager"},
+        {value:"cashier",label:"Cashier"},
+      ]},
+      {name:"is_active",label:"Active",type:"select",required:true,options:[
+        {value:"true",label:"Active"},
+        {value:"false",label:"Inactive"},
+      ]},
+    ], {...row,is_active:String(row.is_active)},async(values)=>updateRecord("memberships",row.id,{
+      role:values.role,
+      is_active:values.is_active==="true",
+    })) : null)}
     <button class="button secondary" id="sign-out" type="button">Sign out</button></section>`;
 }
 
@@ -548,10 +604,6 @@ function bindPage(page) {
     });
   });
 
-  document.querySelector("#sign-out")?.addEventListener("click", async () => {
-    await supabase.auth.signOut();
-  });
-
   if (page === "products") bindProductActions();
   if (page === "inventory") bindInventoryActions();
   if (page === "pos") bindPosActions();
@@ -560,6 +612,7 @@ function bindPage(page) {
   if (page === "customers" || page === "suppliers") bindSimpleActions(page);
   if (page === "assistant") bindAssistantActions();
   if (page === "reports") bindReportsActions();
+  if (page === "settings") bindSettingsActions();
 }
 
 function bindProductActions() {
@@ -808,6 +861,16 @@ function bindPurchasingActions() {
   bindRowActions(async (table,id) => {
     const rows = await data(table, { id:`eq.${id}` });
     if (!rows[0]) throw new Error("Record not found");
+    if (table === "purchase_order_items") {
+      openRecord("Edit order line", [
+        { name:"ordered_quantity", label:"Ordered quantity", type:"number", required:true, min:1, step:"1" },
+        { name:"unit_cost", label:"Unit cost", type:"number", required:true, min:0, step:"0.01" },
+      ], rows[0], async (values)=>updateRecord(table,id,{
+        ordered_quantity:Number(values.ordered_quantity),
+        unit_cost:Number(values.unit_cost),
+      }));
+      return;
+    }
     openRecord("Edit purchase order", [
       { name:"reference", label:"Reference", required:true },
       { name:"status", label:"Status", type:"select", required:true, options:["draft","ordered","part_received","received","cancelled"].map((value)=>({value,label:value})) },
@@ -852,6 +915,46 @@ function bindReportsActions() {
       await insertRecord("expenses",{...values,business_id:membership.business_id,branch_id:membership.branch_id,created_by:session.user.id});
     });
   });
+  bindRowActions(async (table,id)=>{
+    const rows=await data(table,{id:`eq.${id}`});
+    if (!rows[0]) throw new Error("Expense not found");
+    openRecord("Edit expense",[
+      {name:"category",label:"Category",required:true},
+      {name:"description",label:"Description",type:"textarea"},
+      {name:"amount",label:"Amount",type:"number",required:true,min:0,step:"0.01"},
+      {name:"incurred_at",label:"Incurred date",type:"datetime-local"},
+    ],rows[0],async(values)=>{
+      if (values.incurred_at) values.incurred_at=new Date(values.incurred_at).toISOString();
+      await updateRecord(table,id,{...values,amount:Number(values.amount)});
+    });
+  });
+}
+
+function bindSettingsActions() {
+  document.querySelector("#sign-out")?.addEventListener("click", async () => {
+    await supabase.auth.signOut();
+  });
+  if (membership.role === "owner") {
+    bindRowActions(async (table,id)=>{
+      if (table !== "memberships") return;
+      const rows=await data(table,{id:`eq.${id}`});
+      if (!rows[0]) throw new Error("Employee access record not found");
+      openRecord("Edit employee access",[
+        {name:"role",label:"Role",type:"select",required:true,options:[
+          {value:"owner",label:"Owner"},
+          {value:"manager",label:"Manager"},
+          {value:"cashier",label:"Cashier"},
+        ]},
+        {name:"is_active",label:"Active",type:"select",required:true,options:[
+          {value:"true",label:"Active"},
+          {value:"false",label:"Inactive"},
+        ]},
+      ], {...rows[0],is_active:String(rows[0].is_active)},async(values)=>updateRecord(table,id,{
+        role:values.role,
+        is_active:values.is_active==="true",
+      }));
+    });
+  }
 }
 
 async function openReceipt(saleId, print) {
