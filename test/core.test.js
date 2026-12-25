@@ -47,3 +47,10 @@ test("login screen exposes a dedicated create-account form", () => {
   assert.match(appSource, /name="password_confirm"/);
   assert.match(appSource, /type="email" autocomplete="email"/);
 });
+
+test("CRUD requests send an object and modal close handlers are present", () => {
+  const appSource = fs.readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+  assert.match(appSource, /JSON\.stringify\(values\)/);
+  assert.doesNotMatch(appSource, /JSON\.stringify\(\[values\]\)/);
+  assert.match(appSource, /recordForm\.querySelectorAll\("\[data-close-record\]"\)/);
+});

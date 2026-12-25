@@ -70,7 +70,7 @@ async function rpc(name, body) {
 }
 
 async function insertRecord(table, values) {
-  return api(`/api/v1/data/${table}`, { method: "POST", body: JSON.stringify([values]) });
+  return api(`/api/v1/data/${table}`, { method: "POST", body: JSON.stringify(values) });
 }
 
 async function updateRecord(table, id, values) {
@@ -119,6 +119,9 @@ function openRecord(title, fields, initial, submit) {
     }).join("")}</div>
     <div class="dialog-actions"><button class="button secondary" type="button" data-close-record>Cancel</button><button class="button primary" type="submit">${escapeHtml(initial ? "Save changes" : "Create")}</button></div>`;
   recordDialog.showModal();
+  recordForm.querySelectorAll("[data-close-record]").forEach((button) => {
+    button.addEventListener("click", () => recordDialog.close());
+  });
   recordForm.onsubmit = async (event) => {
     event.preventDefault();
     const formData = new FormData(recordForm);
@@ -373,13 +376,14 @@ async function renderProducts() {
 
 function renderRows(rows, searchableFields, columns, table, editRow) {
   if (!rows.length) return `<p class="empty-cell">No records yet.</p>`;
-  return `<div class="table-scroll"><table><thead><tr>${columns.map(([label]) => `<th>${escapeHtml(label)}</th>`).join("")}<th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
+  const includeActions = typeof editRow === "function";
+  return `<div class="table-scroll"><table><thead><tr>${columns.map(([label]) => `<th>${escapeHtml(label)}</th>`).join("")}${includeActions ? `<th><span class="visually-hidden">Actions</span></th>` : ""}</tr></thead><tbody>
     ${rows.map((row) => `<tr>${columns.map(([, key]) => {
       let value = row[key];
       if (key === "retail_price" || key === "total" || key === "amount") value = formatCurrency(Number(value || 0));
       if (key === "is_active") value = value ? "Active" : "Inactive";
       return `<td>${escapeHtml(value ?? "")}</td>`;
-    }).join("")}<td class="row-actions"><button class="icon-button" type="button" data-edit="${escapeHtml(row.id)}" data-table="${escapeHtml(table)}" aria-label="Edit record">${icon("edit")}</button><button class="icon-button destructive" type="button" data-delete="${escapeHtml(row.id)}" data-table="${escapeHtml(table)}" aria-label="Delete record">${icon("trash")}</button></td></tr>`).join("")}
+    }).join("")}${includeActions ? `<td class="row-actions"><button class="icon-button" type="button" data-edit="${escapeHtml(row.id)}" data-table="${escapeHtml(table)}" aria-label="Edit record">${icon("edit")}</button><button class="icon-button destructive" type="button" data-delete="${escapeHtml(row.id)}" data-table="${escapeHtml(table)}" aria-label="Delete record">${icon("trash")}</button></td>` : ""}</tr>`).join("")}
   </tbody></table></div>`;
 }
 
@@ -536,15 +540,13 @@ function pageMetaTitle(page) {
 }
 
 function bindPage(page) {
-  document.querySelector("#add-product")?.addEventListener("click", () => document.querySelector("#add-product"));
-  document.querySelector("#add-record")?.addEventListener("click", () => renderPage());
-
-  document.querySelectorAll("[data-edit]").forEach((button) => {
-    const table = page === "products" ? (button.closest("tbody")?.querySelector("tr") ? null : null) : null;
+  const tableSearch = document.querySelector("#table-search");
+  tableSearch?.addEventListener("input", () => {
+    const query = tableSearch.value.trim().toLowerCase();
+    document.querySelectorAll(".table-scroll tbody tr").forEach((row) => {
+      row.hidden = Boolean(query) && !row.textContent.toLowerCase().includes(query);
+    });
   });
-  document.querySelectorAll("[data-delete]").forEach((button) => button.addEventListener("click", async () => {
-    if (!window.confirm("Delete this record?")) return;
-  }));
 
   document.querySelector("#sign-out")?.addEventListener("click", async () => {
     await supabase.auth.signOut();
