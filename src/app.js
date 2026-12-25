@@ -138,56 +138,92 @@ function openRecord(title, fields, initial, submit) {
 }
 
 async function authScreen() {
-  main.innerHTML = `<section class="auth-card"><div class="auth-brand"><span class="brand-mark">SP</span><strong>RetailOS</strong></div>
-    <h1>Sign in</h1><p>Use your authorised employee account.</p>
-    <form id="auth-form">
-      <label>Email<input id="auth-email" name="email" type="email" autocomplete="email" required></label>
-      <label>Password<input id="auth-password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></label>
-      <p class="auth-password-hint">Passwords require 12+ characters, uppercase, lowercase, number and symbol.</p>
-      <button class="button primary auth-primary" type="submit">Sign in securely</button>
-    </form>
-    <div class="auth-actions"><button type="button" id="auth-create">Create account</button><button type="button" id="auth-reset">Reset password</button></div>
-  </section>`;
-  document.querySelector("#auth-form").onsubmit = async (event) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const email = String(form.get("email")).trim();
-    const password = String(form.get("password"));
-    const button = event.currentTarget.querySelector("button");
-    button.disabled = true;
-    button.textContent = "Signing in…";
-    try {
-      const response = await api("/api/v1/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      });
-      await supabase.auth.setSession({
-        access_token: response.access_token,
-        refresh_token: response.refresh_token,
-      });
-      session = await supabase.auth.getSession().then((result) => result.data.session);
-      await loadWorkspace();
-      await renderPage();
-      toast("Signed in securely");
-    } catch (error) {
-      toast(error.message, "error");
-    } finally {
-      const passwordInput = document.querySelector("#auth-password");
-      if (passwordInput) passwordInput.value = "";
-      button.disabled = false;
-      button.textContent = "Sign in securely";
-    }
-  };
-  document.querySelector("#auth-create").onclick = async () => {
-    const email = document.querySelector("#auth-email").value.trim();
-    const password = document.querySelector("#auth-password").value;
-    try {
-      const response = await api("/api/v1/auth/signup", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      });
-      toast(response.message);
-      if (response.access_token && response.refresh_token) {
+  function renderAuth(mode) {
+    const isSignUp = mode === "signup";
+    const isReset = mode === "reset";
+    main.innerHTML = `<section class="auth-card">
+      <div class="auth-brand"><span class="brand-mark">SP</span><strong>RetailOS</strong></div>
+      <h1>${isSignUp ? "Create account" : isReset ? "Reset password" : "Sign in"}</h1>
+      <p>${isSignUp ? "Create your secure RetailOS employee account." : isReset ? "Enter your account email to receive reset instructions." : "Use your authorised employee account."}</p>
+      <form id="auth-form">
+        <label>Email<input id="auth-email" name="email" type="email" autocomplete="email" maxlength="254" required></label>
+        ${isReset ? "" : `<label>Password<input id="auth-password" name="password" type="password" autocomplete="${isSignUp ? "new-password" : "current-password"}" minlength="${isSignUp ? "12" : "1"}" maxlength="128" required></label>`}
+        ${isSignUp ? `<label>Confirm password<input id="auth-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+          <p class="auth-password-hint">Passwords require 12+ characters, uppercase, lowercase, number and symbol.</p>` : ""}
+        <button class="button primary auth-primary" type="submit">${isSignUp ? "Create account" : isReset ? "Send reset email" : "Sign in securely"}</button>
+      </form>
+      <div class="auth-actions">
+        ${isSignUp ? `<button type="button" id="auth-back-signin">Back to sign in</button>` : `<button type="button" id="auth-create">Create account</button>`}
+        ${isReset ? `<button type="button" id="auth-back-signin-reset">Back to sign in</button>` : `<button type="button" id="auth-reset">Reset password</button>`}
+      </div>
+    </section>`;
+
+    document.querySelector("#auth-create")?.addEventListener("click", () => renderAuth("signup"));
+    document.querySelector("#auth-reset")?.addEventListener("click", () => renderAuth("reset"));
+    document.querySelector("#auth-back-signin")?.addEventListener("click", () => renderAuth("signin"));
+    document.querySelector("#auth-back-signin-reset")?.addEventListener("click", () => renderAuth("signin"));
+
+    document.querySelector("#auth-form").onsubmit = async (event) => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      const email = String(form.get("email")).trim();
+      const password = String(form.get("password") || "");
+      const passwordConfirm = String(form.get("password_confirm") || "");
+      const button = event.currentTarget.querySelector("button");
+
+      if (isSignUp && password !== passwordConfirm) {
+        toast("Passwords do not match.", "error");
+        document.querySelector("#auth-password-confirm")?.focus();
+        return;
+      }
+      if (isSignUp) {
+        const strongPassword =
+          password.length >= 12 &&
+          /[a-z]/.test(password) &&
+          /[A-Z]/.test(password) &&
+          /\d/.test(password) &&
+          /[^A-Za-z0-9]/.test(password);
+        if (!strongPassword) {
+          toast("Password must be 12+ characters with uppercase, lowercase, number and symbol.", "error");
+          document.querySelector("#auth-password")?.focus();
+          return;
+        }
+      }
+
+      button.disabled = true;
+      button.textContent = isSignUp ? "Creating account…" : isReset ? "Sending…" : "Signing in…";
+      try {
+        if (isReset) {
+          const response = await api("/api/v1/auth/reset", {
+            method: "POST",
+            body: JSON.stringify({ email }),
+          });
+          toast(response.message);
+          return;
+        }
+
+        if (isSignUp) {
+          const response = await api("/api/v1/auth/signup", {
+            method: "POST",
+            body: JSON.stringify({ email, password }),
+          });
+          toast(response.message);
+          if (response.access_token && response.refresh_token) {
+            await supabase.auth.setSession({
+              access_token: response.access_token,
+              refresh_token: response.refresh_token,
+            });
+            session = await supabase.auth.getSession().then((result) => result.data.session);
+            await loadWorkspace();
+            await renderPage();
+          }
+          return;
+        }
+
+        const response = await api("/api/v1/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
+        });
         await supabase.auth.setSession({
           access_token: response.access_token,
           refresh_token: response.refresh_token,
@@ -195,25 +231,21 @@ async function authScreen() {
         session = await supabase.auth.getSession().then((result) => result.data.session);
         await loadWorkspace();
         await renderPage();
+        toast("Signed in securely");
+      } catch (error) {
+        toast(error.message, "error");
+      } finally {
+        button.disabled = false;
+        button.textContent = isSignUp ? "Create account" : isReset ? "Send reset email" : "Sign in securely";
+        const passwordInput = document.querySelector("#auth-password");
+        if (passwordInput) passwordInput.value = "";
+        const confirmInput = document.querySelector("#auth-password-confirm");
+        if (confirmInput) confirmInput.value = "";
       }
-    } catch (error) {
-      toast(error.message, "error");
-    } finally {
-      document.querySelector("#auth-password").value = "";
-    }
-  };
-  document.querySelector("#auth-reset").onclick = async () => {
-    const email = document.querySelector("#auth-email").value.trim();
-    try {
-      const response = await api("/api/v1/auth/reset", {
-        method: "POST",
-        body: JSON.stringify({ email }),
-      });
-      toast(response.message);
-    } catch (error) {
-      toast(error.message, "error");
-    }
-  };
+    };
+  }
+
+  renderAuth("signin");
 }
 
 async function onboardingScreen() {

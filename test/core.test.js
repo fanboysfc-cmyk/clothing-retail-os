@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { NAVIGATION, escapeHtml, filterRows, formatCurrency, getCurrentPage, isValidEmail, isStrongPassword } from "../src/core.js";
 
 test("navigation includes the required operational areas", () => {
@@ -38,4 +39,11 @@ test("authentication rejects invalid email and weak passwords", () => {
   assert.equal(isValidEmail("AMA O'NEIL@example.com"), false);
   assert.equal(isStrongPassword("AllLowercase1"), false);
   assert.equal(isStrongPassword("StrongPassword1!"), true);
+});
+
+test("login screen exposes a dedicated create-account form", () => {
+  const appSource = fs.readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+  assert.match(appSource, /isSignUp \? "Create account"/);
+  assert.match(appSource, /name="password_confirm"/);
+  assert.match(appSource, /type="email" autocomplete="email"/);
 });
