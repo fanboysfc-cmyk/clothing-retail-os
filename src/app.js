@@ -1,4 +1,8 @@
-import { NAVIGATION, escapeHtml, filterRows, formatCurrency, getCurrentPage } from "./core.js";
+import { NAVIGATION, escapeHtml, formatCurrency, getCurrentPage } from "./core.js";
+
+const API_BASE = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+  ? "http://127.0.0.1:8001"
+  : "https://clothing-retail-os-api.onrender.com";
 
 const icons = {
   grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1"></rect>',
@@ -6,302 +10,889 @@ const icons = {
   boxes: '<path d="m12 3 8.5 4.5v9L12 21l-8.5-4.5v-9L12 3Z"></path><path d="m3.7 7.7 8.3 4.5 8.3-4.5M12 12.2V21"></path>',
   "shopping-bag": '<path d="M5 8h14l1 13H4L5 8Z"></path><path d="M9 9V6a3 3 0 0 1 6 0v3"></path>',
   truck: '<path d="M3 6h11v12H3zM14 10h4l3 3v5h-7z"></path><circle cx="7.5" cy="18" r="1.5"></circle><circle cx="17.5" cy="18" r="1.5"></circle>',
-  receipt: '<path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3Z"></path><path d="M8 8h8M8 12h8M8 16h4"></path>',
+  receipt: '<path d="M5 3h18v18l-3-2-4 2-4-2-3 2V3Z"></path><path d="M8 8h8M8 12h8M8 16h4"></path>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"></path><circle cx="9.5" cy="7" r="4"></circle><path d="M20 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"></path>',
   user: '<circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path>',
   chart: '<path d="M3 3v18h18"></path><path d="m7 14 4-4 4 3 6-7"></path>',
-  sparkles: '<path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"></path><path d="m19 14 .9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14Z"></path>',
-  settings: '<circle cx="12" cy="12" r="3"></circle><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.5.9L16 21h-3l-.4-2.1a8 8 0 0 1-1.5-.9l-1.7.6L8 16.2 9.4 15a8 8 0 0 1 0-1.8L8 12l1.4-2.4 1.7.6a8 8 0 0 1 1.5-.9L13 7h3l.4 2.1a8 8 0 0 1 1.5.9l1.7-.6L21 11.8 19.6 13a8 8 0 0 1-.2 2Z"></path>',
+  sparkles: '<path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"></path>',
+  settings: '<circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>',
   search: '<circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.2 4.2"></path>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"></path>',
-  clock: '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>',
   alert: '<path d="m10.3 4.2-7 12.1A2 2 0 0 0 5 19.3h14a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 16h.01"></path>',
-  menu: '<path d="M4 6h16M4 12h16M4 18h16"></path>'
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"></path>',
+  plus: '<path d="M12 5v14M5 12h14"></path>',
+  edit: '<path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path>',
+  trash: '<path d="M3 6h18M8 6V3h8v3M19 6l-1 15H6L5 6M10 10v7M14 10v7"></path>',
 };
 
-const preview = {
-  products: [
-    { name: "Classic T-Shirt", category: "Men's Clothing", sku: "TS001-M-BLK", variant: "M · Black", stock: 8, price: 120 },
-    { name: "Linen Shirt", category: "Women's Clothing", sku: "LN014-S-WHT", variant: "S · White", stock: 14, price: 260 },
-    { name: "Straight-Leg Trousers", category: "Women's Clothing", sku: "TR022-M-BRN", variant: "M · Brown", stock: 3, price: 340 },
-    { name: "Everyday Hoodie", category: "Unisex", sku: "HD009-L-GRN", variant: "L · Green", stock: 6, price: 390 },
-    { name: "Canvas Tote", category: "Accessories", sku: "AC031-OS-NAT", variant: "One size · Natural", stock: 21, price: 95 }
-  ],
-  receipts: [
-    { name: "RC-2026-0042", category: "Completed", sku: "25 Dec 2026, 14:32", variant: "Cash", stock: 3, price: 480 },
-    { name: "RC-2026-0041", category: "Completed", sku: "25 Dec 2026, 14:18", variant: "Mobile money", stock: 2, price: 720 },
-    { name: "RC-2026-0040", category: "Refunded", sku: "25 Dec 2026, 13:51", variant: "Card", stock: 1, price: 260 }
-  ],
-  purchasing: [
-    { name: "PO-2026-0018", category: "In transit", sku: "Nyansa Textiles", variant: "Expected 28 Dec", stock: "12 / 20 units", price: 3840 },
-    { name: "PO-2026-0017", category: "Part received", sku: "Accra Apparel Co.", variant: "Due 26 Dec", stock: "18 / 30 units", price: 5610 },
-    { name: "PO-2026-0016", category: "Received", sku: "Northern Loom", variant: "Received 22 Dec", stock: "24 / 24 units", price: 4320 }
-  ],
-  customers: [
-    { name: "Ama Mensah", category: "Customer", sku: "ama.mensah@example.test", variant: "Last visit 24 Dec", stock: "4 orders", price: 1060 },
-    { name: "Kojo Osei", category: "Customer", sku: "kojo.osei@example.test", variant: "Last visit 21 Dec", stock: "2 orders", price: 540 },
-    { name: "Esi Boateng", category: "Customer", sku: "esi.boateng@example.test", variant: "Last visit 20 Dec", stock: "7 orders", price: 1840 }
-  ],
-  suppliers: [
-    { name: "Nyansa Textiles", category: "Active", sku: "orders@nyansa.example.test", variant: "Accra", stock: "3 orders", price: 12840 },
-    { name: "Accra Apparel Co.", category: "Active", sku: "sales@accraapparel.example.test", variant: "Tema", stock: "2 orders", price: 9610 },
-    { name: "Northern Loom", category: "Active", sku: "trade@northernloom.example.test", variant: "Tamale", stock: "1 order", price: 4320 }
-  ]
-};
-
-const pageMeta = {
-  overview: { title: "Overview", eyebrow: "Workspace", subtitle: "Your shop at a glance." },
-  products: { title: "Products", eyebrow: "Catalogue", subtitle: "Products, variants and identifiers." },
-  inventory: { title: "Inventory", eyebrow: "Stock management", subtitle: "Variant-level stock and low-stock monitoring." },
-  pos: { title: "Point of sale", eyebrow: "Sales", subtitle: "Sales are unavailable until a verified backend is connected." },
-  purchasing: { title: "Purchasing", eyebrow: "Procurement", subtitle: "Purchase orders and incoming deliveries." },
-  receipts: { title: "Receipts", eyebrow: "Transactions", subtitle: "Find and review transaction records." },
-  suppliers: { title: "Suppliers", eyebrow: "Relationships", subtitle: "Supplier contacts and purchase history." },
-  customers: { title: "Customers", eyebrow: "Relationships", subtitle: "Customer profiles and purchase history." },
-  reports: { title: "Reports", eyebrow: "Business intelligence", subtitle: "Sales and stock reporting." },
-  assistant: { title: "AI Assistant", eyebrow: "Business assistant", subtitle: "Business data answers will be available when the secure backend is connected." },
-  settings: { title: "Settings", eyebrow: "Administration", subtitle: "Access, configuration and environment status." }
-};
-
-const iconsSvg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name] ?? icons.grid}</svg>`;
-const navLink = ({ id, label, icon }, active) => `
-  <a class="nav-link${active === id ? " is-active" : ""}" href="#${id}" data-page="${id}"${active === id ? ' aria-current="page"' : ""} aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">
-    ${iconsSvg(icon)}<span class="nav-label">${escapeHtml(label)}</span>
-  </a>`;
-
-const desktopNav = document.querySelector("#desktop-navigation");
-const mobileNav = document.querySelector("#mobile-navigation");
-const mobileMenuLinks = document.querySelector("#mobile-menu-links");
+const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name] ?? icons.grid}</svg>`;
 const main = document.querySelector("#main-content");
-const commandDialog = document.querySelector("#command-dialog");
-const commandInput = document.querySelector("#command-input");
 const toastRegion = document.querySelector("#toast-region");
+const recordDialog = document.querySelector("#record-dialog");
+const recordForm = document.querySelector("#record-form");
 
-function setNavigation(page) {
-  desktopNav.innerHTML = NAVIGATION.map((item) => navLink(item, page)).join("");
-  mobileMenuLinks.innerHTML = NAVIGATION.map((item) => navLink(item, page)).join("");
-  const mobileItems = ["overview", "pos", "inventory"];
-  mobileNav.innerHTML = NAVIGATION.filter(({ id }) => mobileItems.includes(id))
-    .map((item) => navLink(item, page)).join("") +
-    `<button class="mobile-more" type="button" data-open-mobile-menu aria-haspopup="dialog">${iconsSvg("menu")}<span>More</span></button>`;
+let supabase;
+let session;
+let membership;
+let business;
+let branch;
+let location;
+
+function toast(message, kind = "success") {
+  const node = document.createElement("div");
+  node.className = `toast toast-${kind}`;
+  node.textContent = message;
+  toastRegion.replaceChildren(node);
+  window.setTimeout(() => node.remove(), 4200);
 }
 
-function pageHeader(meta) {
+async function api(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  headers.set("Content-Type", "application/json");
+  if (session?.access_token) headers.set("Authorization", `Bearer ${session.access_token}`);
+  const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const text = await response.text();
+  let body = {};
+  if (text) {
+    try { body = JSON.parse(text); } catch { body = { detail: text }; }
+  }
+  if (!response.ok) throw new Error(body.detail || `Request failed (${response.status})`);
+  return body;
+}
+
+async function data(table, params = {}) {
+  const search = new URLSearchParams(params);
+  return api(`/api/v1/data/${table}?${search}`);
+}
+
+async function rpc(name, body) {
+  return api(`/api/v1/rpc/${name}`, { method: "POST", body: JSON.stringify(body) });
+}
+
+async function insertRecord(table, values) {
+  return api(`/api/v1/data/${table}`, { method: "POST", body: JSON.stringify([values]) });
+}
+
+async function updateRecord(table, id, values) {
+  return api(`/api/v1/data/${table}?id=${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(values) });
+}
+
+async function deleteRecord(table, id) {
+  return api(`/api/v1/data/${table}?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+function navLink(item, active) {
+  return `<a class="nav-link${active === item.id ? " is-active" : ""}" href="#${item.id}" data-page="${item.id}"${active === item.id ? ' aria-current="page"' : ""}>
+    ${icon(item.icon)}<span class="nav-label">${escapeHtml(item.label)}</span>
+  </a>`;
+}
+
+function setNavigation(page) {
+  document.querySelector("#desktop-navigation").innerHTML = NAVIGATION.map((item) => navLink(item, page)).join("");
+  document.querySelector("#mobile-menu-links").innerHTML = NAVIGATION.map((item) => navLink(item, page)).join("");
+  const mobileItems = ["overview", "pos", "inventory"];
+  document.querySelector("#mobile-navigation").innerHTML =
+    NAVIGATION.filter((item) => mobileItems.includes(item.id)).map((item) => navLink(item, page)).join("") +
+    `<button class="mobile-more" type="button" data-open-mobile-menu aria-haspopup="dialog">${icon("menu")}<span>More</span></button>`;
+}
+
+function pageHeader(title, eyebrow, subtitle, action = "") {
   return `<div class="page-heading">
-    <div><div class="eyebrow">${escapeHtml(meta.eyebrow)}</div><h1 tabindex="-1">${escapeHtml(meta.title)}</h1><p class="page-subtitle">${escapeHtml(meta.subtitle)}</p></div>
-    <span class="preview-badge"><span aria-hidden="true"></span> Illustrative preview</span>
+    <div><div class="eyebrow">${escapeHtml(eyebrow)}</div><h1 tabindex="-1">${escapeHtml(title)}</h1><p class="page-subtitle">${escapeHtml(subtitle)}</p></div>
+    ${action}
   </div>`;
 }
 
-function renderOverview() {
-  const metrics = [
-    { label: "Sales", value: "GH₵ 4,250", note: "Illustrative preview" },
-    { label: "Orders", value: "32", note: "Illustrative preview" },
-    { label: "Products", value: "248", note: "Illustrative preview" },
-    { label: "Low stock", value: "7", note: "Illustrative preview", warning: true }
-  ];
-  const bars = [36, 50, 43, 68, 54, 78, 62, 88, 70, 94, 78, 100];
-  return `<section class="metric-grid" aria-label="Illustrative overview metrics">
-    ${metrics.map((metric) => `<article class="metric-card">
-      <div class="metric-top"><span>${metric.label}</span>${iconsSvg(metric.warning ? "alert" : "chart")}</div>
-      <strong class="metric-value${metric.warning ? " metric-warning" : ""}">${metric.value}</strong>
-      <span class="metric-note">${metric.note}</span>
-    </article>`).join("")}
-  </section>
-  <section class="content-grid">
-    <article class="panel sales-panel">
-      <div class="panel-heading"><div><h2>Sales performance</h2><p>Illustrative interface preview — not real business data.</p></div>
-        <span class="select-control">This week</span>
-      </div>
-      <div class="chart-summary"><strong>GH₵ 4,250</strong><span>Preview total · GHS</span></div>
-      <div class="chart" role="img" aria-label="Illustrative weekly sales chart, not real business data">
-        ${bars.map((height, index) => `<div class="chart-column"><span class="chart-bar${index === 9 ? " is-highlighted" : ""}" style="height:${height}%"></span><span class="chart-label">${["M", "T", "W", "T", "F", "S", "S", "M", "T", "W", "T", "F"][index]}</span></div>`).join("")}
-      </div>
-    </article>
-    <article class="panel activity-panel">
-      <div class="panel-heading"><div><h2>Recent activity</h2><p>Example activity · Preview only</p></div></div>
-      <div class="activity-list">
-        <div class="activity-item"><span class="activity-icon">${iconsSvg("shopping-bag")}</span><div><strong>Sale recorded</strong><span>Receipt RC-2026-0042</span></div><time>2:32 PM</time></div>
-        <div class="activity-item"><span class="activity-icon warning-icon">${iconsSvg("alert")}</span><div><strong>Low stock alert</strong><span>3 illustrative variants</span></div><time>1:48 PM</time></div>
-        <div class="activity-item"><span class="activity-icon">${iconsSvg("truck")}</span><div><strong>Delivery updated</strong><span>PO-2026-0017 · part received</span></div><time>11:20 AM</time></div>
-      </div>
-    </article>
-  </section>
-  <section class="panel table-panel overview-table">
-    <div class="panel-heading"><div><h2>Low-stock variants</h2><p>Illustrative preview data · variant-level quantities</p></div><a class="text-link" href="#inventory">View inventory ${iconsSvg("arrow")}</a></div>
-    ${renderTable(preview.products.filter((product) => product.stock <= 8), "products")}
-  </section>`;
-}
-
-function renderTable(rows, kind, query = "") {
-  const searchable = filterRows(rows, query, ["name", "category", "sku", "variant"]);
-  const columns = kind === "products"
-    ? ["Product", "Category", "SKU", "Variant", "Stock", "Price"]
-    : ["Name / reference", "Status", "Identifier", "Details", "Units", "Amount"];
-  return `<div class="table-scroll"><table><thead><tr>${columns.map((column) => `<th scope="col">${column}</th>`).join("")}</tr></thead><tbody>
-    ${searchable.length ? searchable.map((row) => `<tr>
-      <th scope="row"><span class="product-name">${escapeHtml(row.name)}</span></th>
-      <td><span class="status-pill ${row.category.toLowerCase().includes("refund") ? "status-error" : row.category.toLowerCase().includes("transit") ? "status-info" : ""}">${escapeHtml(row.category)}</span></td>
-      <td><code>${escapeHtml(row.sku)}</code></td><td>${escapeHtml(row.variant)}</td>
-      <td class="numeric${Number(row.stock) <= 8 ? " stock-low" : ""}">${escapeHtml(row.stock)}</td>
-      <td class="numeric">${formatCurrency(row.price)}</td>
-    </tr>`).join("") : `<tr><td class="empty-cell" colspan="6">No preview rows match your search.</td></tr>`}
-    </tbody></table></div>`;
-}
-
-function renderListing(page) {
-  const dataKey = page === "inventory" ? "products" : page;
-  const rows = preview[dataKey] ?? [];
-  const kind = ["products", "inventory"].includes(page) ? "products" : page;
-  const searchHint = page === "customers" || page === "suppliers" ? "Search names or contact details" : "Search this preview";
-  return `<section class="panel listing-panel">
-    <div class="listing-toolbar">
-      <label class="table-search">${iconsSvg("search")}<span class="visually-hidden">Search ${escapeHtml(page)}</span><input type="search" id="table-search" placeholder="${searchHint}" autocomplete="off"></label>
-      <span class="table-count">${rows.length} illustrative records</span>
-    </div>
-    <div id="listing-table">${renderTable(rows, kind)}</div>
-    <p class="table-disclaimer">Illustrative interface preview — not real business data.</p>
-  </section>`;
-}
-
-function renderPos() {
-  return `<section class="panel empty-state-panel">
-    <span class="empty-state-icon">${iconsSvg("shopping-bag")}</span>
-    <h2>Sales are safely disabled</h2>
-    <p>Connect the authenticated RetailOS API before processing payments or changing stock. This preview will not create or simulate a sale.</p>
-    <span class="system-status"><span aria-hidden="true"></span> Backend not connected</span>
-  </section>`;
-}
-
-function renderReports() {
-  return `<section class="panel reports-preview">
-    <div class="panel-heading"><div><h2>Sales performance</h2><p>Illustrative interface preview — not real business data.</p></div>
-      <span class="select-control" aria-label="Reporting period">This week</span>
-    </div>
-    <div class="report-cards"><div><span>Gross sales</span><strong>GH₵ 4,250</strong><small>Illustrative preview</small></div><div><span>Orders</span><strong>32</strong><small>Illustrative preview</small></div><div><span>Average order</span><strong>GH₵ 132.81</strong><small>Illustrative preview</small></div></div>
-    <p class="inline-notice">Reporting periods are visual controls only until connected to the business API.</p>
-  </section>`;
-}
-
-function renderAssistant() {
-  return `<section class="panel assistant-panel">
-    <div class="assistant-intro"><span class="assistant-mark">${iconsSvg("sparkles")}</span><div><h2>Business answers, grounded in your data</h2><p>The assistant needs the permission-checked backend to answer questions. No business data is sent to an AI service from this preview.</p></div></div>
-    <div class="assistant-disabled" aria-disabled="true"><span>Ask about sales, stock or reports…</span><button type="button" disabled aria-describedby="assistant-disabled-note">Send</button></div>
-    <p class="inline-notice" id="assistant-disabled-note">AI tools are unavailable until the secure API and server-side Groq integration are configured.</p>
-  </section>`;
-}
-
-function renderSettings() {
-  return `<section class="panel settings-panel"><h2>Environment status</h2>
-    <div class="setting-row"><div><strong>Application</strong><span>Static frontend preview</span></div><span class="status-pill">Development</span></div>
-    <div class="setting-row"><div><strong>Backend API</strong><span>Not connected</span></div><span class="status-pill status-warning">Unavailable</span></div>
-    <div class="setting-row"><div><strong>Authentication</strong><span>Supabase Auth integration pending</span></div><span class="status-pill status-warning">Unavailable</span></div>
-    <p class="inline-notice">Do not enter real customer, payment or business information in this preview.</p>
-  </section>`;
-}
-
-function renderPage() {
-  const page = getCurrentPage(window.location.hash);
-  const meta = pageMeta[page];
-  const content = page === "overview" ? renderOverview()
-    : ["products", "inventory", "purchasing", "receipts", "customers", "suppliers"].includes(page) ? renderListing(page)
-      : page === "pos" ? renderPos()
-        : page === "reports" ? renderReports()
-          : page === "assistant" ? renderAssistant() : renderSettings();
-
-  const update = () => {
-    main.innerHTML = `${pageHeader(meta)}${content}`;
-    document.title = `${meta.title} · RetailOS`;
-    setNavigation(page);
-    document.querySelector("#topbar-date").textContent = new Intl.DateTimeFormat("en-GH", {
-      weekday: "short", day: "numeric", month: "short", year: "numeric"
-    }).format(new Date());
-    bindPageControls(page);
+function openRecord(title, fields, initial, submit) {
+  recordForm.innerHTML = `<div class="sheet-heading"><h2 id="record-dialog-title">${escapeHtml(title)}</h2><button class="icon-button" type="button" data-close-record aria-label="Close">×</button></div>
+    <div class="record-fields">${fields.map((field) => {
+      const value = initial?.[field.name] ?? "";
+      if (field.type === "select") {
+        return `<label>${escapeHtml(field.label)}<select name="${escapeHtml(field.name)}" ${field.required ? "required" : ""}>
+          <option value="">Select ${escapeHtml(field.label.toLowerCase())}</option>
+          ${field.options.map((option) => `<option value="${escapeHtml(option.value)}" ${String(option.value) === String(value) ? "selected" : ""}>${escapeHtml(option.label)}</option>`).join("")}
+        </select></label>`;
+      }
+      if (field.type === "textarea") return `<label>${escapeHtml(field.label)}<textarea name="${escapeHtml(field.name)}" ${field.required ? "required" : ""}>${escapeHtml(value)}</textarea></label>`;
+      if (field.type === "file") return `<label>${escapeHtml(field.label)}<input type="file" name="${escapeHtml(field.name)}" accept="image/jpeg,image/png,image/webp"></label>`;
+      return `<label>${escapeHtml(field.label)}<input name="${escapeHtml(field.name)}" type="${field.type || "text"}" value="${escapeHtml(value)}" ${field.required ? "required" : ""} ${field.min !== undefined ? `min="${field.min}"` : ""} step="${field.step || "1"}"></label>`;
+    }).join("")}</div>
+    <div class="dialog-actions"><button class="button secondary" type="button" data-close-record>Cancel</button><button class="button primary" type="submit">${escapeHtml(initial ? "Save changes" : "Create")}</button></div>`;
+  recordDialog.showModal();
+  recordForm.onsubmit = async (event) => {
+    event.preventDefault();
+    const formData = new FormData(recordForm);
+    const values = Object.fromEntries(formData.entries());
+    fields.forEach((field) => {
+      if (field.type === "number" && values[field.name] !== "") values[field.name] = Number(values[field.name]);
+    });
+    try {
+      await submit(values, formData);
+      recordDialog.close();
+      await renderPage();
+      toast(initial ? "Changes saved" : "Record created");
+    } catch (error) {
+      toast(error.message, "error");
+    }
   };
+}
 
-  if (document.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    document.startViewTransition(update);
-  } else {
-    update();
+async function authScreen() {
+  main.innerHTML = `<section class="auth-card"><div class="auth-brand"><span class="brand-mark">SP</span><strong>RetailOS</strong></div>
+    <h1>Sign in</h1><p>Use your authorised employee account.</p>
+    <form id="auth-form">
+      <label>Email<input id="auth-email" name="email" type="email" autocomplete="email" required></label>
+      <label>Password<input id="auth-password" name="password" type="password" autocomplete="current-password" minlength="6" required></label>
+      <button class="button primary auth-primary" type="submit">Sign in</button>
+    </form>
+    <div class="auth-actions"><button type="button" id="auth-create">Create account</button><button type="button" id="auth-reset">Reset password</button></div>
+  </section>`;
+  document.querySelector("#auth-form").onsubmit = async (event) => {
+    event.preventEvent?.();
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get("email")).trim();
+    const password = String(form.get("password"));
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) toast(error.message, "error");
+  };
+  document.querySelector("#auth-create").onclick = async () => {
+    const email = document.querySelector("#auth-email").value.trim();
+    const password = document.querySelector("#auth-password").value;
+    if (!email || password.length < 6) return toast("Enter an email and a password of at least 6 characters.", "error");
+    const { error } = await supabase.auth.signUp({ email, password });
+    toast(error ? error.message : "Account created. Check email if confirmation is required.", error ? "error" : "success");
+  };
+  document.querySelector("#auth-reset").onclick = async () => {
+    const email = document.querySelector("#auth-email").value.trim();
+    if (!email) return toast("Enter your email address first.", "error");
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+    toast(error ? error.message : "Password reset email sent.", error ? "error" : "success");
+  };
+}
+
+async function onboardingScreen() {
+  main.innerHTML = `<section class="panel onboarding"><h1>Set up your shop</h1><p>Create the first business and branch. This creates the owner account and a main stock location.</p>
+    <form id="onboarding-form"><label>Business name<input name="business_name" required minlength="2"></label>
+    <label>First branch<input name="branch_name" required minlength="2"></label>
+    <button class="button primary" type="submit">Create shop</button></form></section>`;
+  document.querySelector("#onboarding-form").onsubmit = async (event) => {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    try {
+      await api("/api/v1/bootstrap", { method:"POST", body:JSON.stringify(values) });
+      await loadWorkspace();
+      await renderPage();
+      toast("Shop setup complete");
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  };
+}
+
+async function loadWorkspace() {
+  membership = (await data("memberships", { select: "*", is_active: "eq.true", limit: "1" }))[0] || null;
+  if (!membership) {
+    business = null;
+    branch = null;
+    location = null;
+    return;
+  }
+  const businesses = await data("businesses", { id: `eq.${membership.business_id}` });
+  const branches = await data("branches", { id: `eq.${membership.branch_id}` });
+  const locations = await data("stock_locations", { branch_id: `eq.${membership.branch_id}` });
+  business = businesses[0] || null;
+  branch = branches[0] || null;
+  location = locations[0] || null;
+}
+
+async function renderOverview() {
+  const [products, variants, sales, movements, lowStock] = await Promise.all([
+    data("products", { select: "id", is_active: "eq.true" }),
+    data("product_variants", { select: "id", is_active: "eq.true" }),
+    data("sales", { select: "id,total,status", status: "eq.completed" }),
+    data("inventory_movements", { select: "id", order: "created_at.desc", limit: "8" }),
+    data("inventory_balances", { select: "quantity", quantity: "lte.5" }),
+  ]);
+  const salesTotal = sales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
+  const metrics = [
+    ["Sales", formatCurrency(salesTotal)],
+    ["Orders", String(sales.length)],
+    ["Products", String(products.length)],
+    ["Low stock", String(lowStock.length)],
+  ];
+  return `<section class="metric-grid">${metrics.map(([label, value]) => `<article class="metric-card"><div class="metric-top"><span>${label}</span>${icon(label === "Low stock" ? "alert" : "chart")}</div><strong class="metric-value">${value}</strong></article>`).join("")}</section>
+    <section class="content-grid"><article class="panel"><div class="panel-heading"><div><h2>Recent stock movements</h2><p>Server-recorded inventory ledger</p></div></div>
+      ${movements.length ? `<div class="activity-list">${movements.map((movement) => `<div class="activity-item"><span class="activity-icon">${icon("boxes")}</span><div><strong>Stock event</strong><span>Movement ${escapeHtml(movement.id)}</span></div></div>`).join("")}</div>` : `<p class="inline-notice">No stock movements yet.</p>`}
+    </article></section>`;
+}
+
+async function renderProducts() {
+  const [products, categories, variants] = await Promise.all([
+    data("products", { select: "*", order: "name.asc" }),
+    data("categories", { select: "*", order: "name.asc" }),
+    data("product_variants", { select: "*", order: "sku.asc" }),
+  ]);
+  const productFields = (initial = null) => [
+    { name: "name", label: "Product name", required: true },
+    { name: "base_sku", label: "Base SKU", required: true },
+    { name: "category_id", label: "Category", type: "select", options: categories.map((item) => ({ value: item.id, label: item.name })) },
+    { name: "description", label: "Description", type: "textarea" },
+    { name: "image", label: "Product image", type: "file" },
+  ];
+  const addProduct = () => openRecord("Add product", productFields(), null, async (values, formData) => {
+    const image = formData.get("image");
+    values.business_id = membership.business_id;
+    delete values.image;
+    const created = await insertRecord("products", values);
+    const product = created[0];
+    if (image instanceof File && image.size) {
+      const path = `${membership.business_id}/${product.id}/${crypto.randomUUID()}-${image.name}`;
+      const { error: uploadError } = await supabase.storage.from("product-images").upload(path, image, { upsert: false });
+      if (uploadError) throw new Error(uploadError.message);
+      await updateRecord("products", product.id, { image_path: path });
+    }
+  });
+  const addVariant = () => openRecord("Add variant", [
+    { name: "product_id", label: "Product", type: "select", required: true, options: products.map((item) => ({ value: item.id, label: item.name })) },
+    { name: "sku", label: "SKU", required: true },
+    { name: "barcode", label: "Barcode" },
+    { name: "size", label: "Size" },
+    { name: "colour", label: "Colour" },
+    { name: "retail_price", label: "Retail price", type: "number", required: true, min: 0, step: "0.01" },
+    { name: "cost_price", label: "Cost price", type: "number", min: 0, step: "0.01" },
+  ], null, async (values) => {
+    values.business_id = membership.business_id;
+    await insertRecord("product_variants", values);
+  });
+  const action = `<div class="heading-actions"><button class="button secondary" id="add-variant" type="button">${icon("plus")} Variant</button><button class="button primary" id="add-product" type="button">${icon("plus")} Product</button></div>`;
+  return `${pageHeader("Products", "Catalogue", "Manage products and clothing variants.", action)}
+    <section class="panel listing-panel"><div class="listing-toolbar"><label class="table-search">${icon("search")}<input id="table-search" type="search" placeholder="Search products" autocomplete="off"></label><span class="table-count">${products.length} products</span></div>
+      ${renderRows(products, ["name", "base_sku"], [
+        ["Name", "name"], ["Base SKU", "base_sku"], ["Status", "is_active"],
+      ], "products", (row) => openRecord("Edit product", productFields(row), row, async (values) => {
+        delete values.image;
+        await updateRecord("products", row.id, { ...values, business_id: membership.business_id });
+      }))}
+      <h2 class="subsection-title">Variants</h2>
+      ${renderRows(variants, ["sku", "size", "colour"], [
+        ["SKU", "sku"], ["Size", "size"], ["Colour", "colour"], ["Retail", "retail_price"],
+      ], "product_variants", (row) => openRecord("Edit variant", [
+        { name: "sku", label: "SKU", required: true },
+        { name: "barcode", label: "Barcode" },
+        { name: "size", label: "Size" },
+        { name: "colour", label: "Colour" },
+        { name: "retail_price", label: "Retail price", type: "number", required: true, min: 0, step: "0.01" },
+        { name: "cost_price", label: "Cost price", type: "number", min: 0, step: "0.01" },
+      ], row, async (values) => updateRecord("product_variants", row.id, values)))}
+    </section>`;
+  }
+
+function renderRows(rows, searchableFields, columns, table, editRow) {
+  if (!rows.length) return `<p class="empty-cell">No records yet.</p>`;
+  return `<div class="table-scroll"><table><thead><tr>${columns.map(([label]) => `<th>${escapeHtml(label)}</th>`).join("")}<th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
+    ${rows.map((row) => `<tr>${columns.map(([, key]) => {
+      let value = row[key];
+      if (key === "retail_price" || key === "total" || key === "amount") value = formatCurrency(Number(value || 0));
+      if (key === "is_active") value = value ? "Active" : "Inactive";
+      return `<td>${escapeHtml(value ?? "")}</td>`;
+    }).join("")}<td class="row-actions"><button class="icon-button" type="button" data-edit="${escapeHtml(row.id)}" data-table="${escapeHtml(table)}" aria-label="Edit record">${icon("edit")}</button><button class="icon-button destructive" type="button" data-delete="${escapeHtml(row.id)}" data-table="${escapeHtml(table)}" aria-label="Delete record">${icon("trash")}</button></td></tr>`).join("")}
+  </tbody></table></div>`;
+}
+
+async function renderInventory() {
+  const [variants, balances] = await Promise.all([
+    data("product_variants", { select: "*", order: "sku.asc" }),
+    data("inventory_balances", { select: "*", location_id: `eq.${location.id}` }),
+  ]);
+  const balanceMap = new Map(balances.map((item) => [item.variant_id, item.quantity]));
+  const action = `<button class="button primary" id="inventory-adjust" type="button">${icon("plus")} Stock adjustment</button>`;
+  return `${pageHeader("Inventory", "Stock management", "Track variant quantities and append-only movements.", action)}
+    <section class="panel listing-panel">${renderRows(variants.map((variant) => ({ ...variant, quantity: balanceMap.get(variant.id) ?? 0 })), ["sku", "size", "colour"], [
+      ["SKU", "sku"], ["Size", "size"], ["Colour", "colour"], ["Quantity", "quantity"],
+    ], "product_variants", null)}</section>`;
+}
+
+async function renderPos() {
+  const [variants, balances] = await Promise.all([
+    data("product_variants", { select: "*", is_active: "eq.true", order: "sku.asc" }),
+    data("inventory_balances", { select: "*", location_id: `eq.${location.id}` }),
+  ]);
+  const balanceMap = new Map(balances.map((item) => [item.variant_id, item.quantity]));
+  const inStock = variants.filter((variant) => (balanceMap.get(variant.id) ?? 0) > 0);
+  return `${pageHeader("Point of sale", "Sales", "Select an available variant and confirm a server-checked sale.")}
+    <section class="pos-layout"><article class="panel pos-products"><div class="listing-toolbar"><label class="table-search">${icon("search")}<input id="pos-search" type="search" placeholder="Search or scan SKU" autocomplete="off"></label></div><div id="pos-catalog">${renderPosCatalog(inStock, balanceMap)}</div></article>
+    <aside class="panel pos-cart"><h2>Sale</h2><div id="pos-cart-items"><p class="empty-cell">No items in this sale.</p></div><label>Discount (GH₵)<input id="pos-discount" type="number" min="0" step="0.01" value="0"></label>
+    <label>Payment method<select id="pos-payment-method"><option value="cash">Cash</option><option value="mobile_money">Mobile money</option><option value="card">Card</option></select></label>
+    <div class="pos-total"><span>Total</span><strong id="pos-total">GH₵ 0.00</strong></div><button class="button primary pos-submit" id="complete-sale" type="button" disabled>Complete sale</button></aside></section>`;
+}
+
+function renderPosCatalog(variants, balanceMap, query = "") {
+  const normalized = query.trim().toLowerCase();
+  const rows = variants.filter((variant) => `${variant.sku} ${variant.size || ""} ${variant.colour || ""}`.toLowerCase().includes(normalized));
+  if (!rows.length) return `<p class="empty-cell">No available matching variants.</p>`;
+  return `<div class="pos-grid">${rows.map((variant) => `<button class="pos-product" type="button" data-pos-variant="${variant.id}" data-pos-price="${variant.retail_price}" data-pos-sku="${escapeHtml(variant.sku)}">
+    <span class="pos-variant-sku">${escapeHtml(variant.sku)}</span><strong>${escapeHtml([variant.size, variant.colour].filter(Boolean).join(" · ") || "Standard")}</strong><span>${formatCurrency(Number(variant.retail_price))}</span><small>${balanceMap.get(variant.id) ?? 0} available</small>
+  </button>`).join("")}</div>`;
+}
+
+async function renderCustomers() {
+  return renderSimpleEntity("Customers", "Customer profiles and purchase history", "customers", [
+    ["Name", "name"], ["Email", "email"], ["Phone", "phone"],
+  ], [
+    { name: "name", label: "Customer name", required: true },
+    { name: "email", label: "Email", type: "email" },
+    { name: "phone", label: "Phone" },
+  ]);
+}
+
+async function renderSuppliers() {
+  return renderSimpleEntity("Suppliers", "Supplier details and procurement history", "suppliers", [
+    ["Name", "name"], ["Contact", "contact_name"], ["Email", "email"], ["Phone", "phone"],
+  ], [
+    { name: "name", label: "Supplier name", required: true },
+    { name: "contact_name", label: "Contact name" },
+    { name: "email", label: "Email", type: "email" },
+    { name: "phone", label: "Phone" },
+    { name: "address", label: "Address", type: "textarea" },
+  ]);
+}
+
+async function renderSimpleEntity(title, subtitle, table, columns, fields) {
+  const rows = await data(table, { select: "*", order: "name.asc" });
+  const action = `<button class="button primary" id="add-record" type="button">${icon("plus")} Add</button>`;
+  const add = () => openRecord(`Add ${title.toLowerCase().replace(/s$/, "")}`, fields, null, async (values) => {
+    await insertRecord(table, { ...values, business_id: membership.business_id });
+  });
+  return `${pageHeader(title, "Relationships", subtitle, action)}
+    <section class="panel listing-panel">${renderRows(rows, ["name", "email", "phone"], columns, table, (row) => openRecord(`Edit ${title.toLowerCase().replace(/s$/, "")}`, fields, row, async (values) => updateRecord(table, row.id, values)))}</section>`;
+}
+
+async function renderPurchasing() {
+  const [orders, suppliers, variants] = await Promise.all([
+    data("purchase_orders", { select: "*", order: "created_at.desc" }),
+    data("suppliers", { select:"*", order:"name.asc" }),
+    data("product_variants", { select:"*", order:"sku.asc" }),
+  ]);
+  const action = `<button class="button primary" id="add-purchase-order" type="button">${icon("plus")} Purchase order</button>`;
+  return `${pageHeader("Purchasing", "Procurement", "Create purchase orders and record partial or complete deliveries.", action)}
+    <section class="panel listing-panel">${renderRows(orders, ["reference", "status"], [
+      ["Reference", "reference"], ["Status", "status"], ["Total", "total_amount"],
+    ], "purchase_orders", (row) => openRecord("Edit purchase order", [
+      { name:"reference", label:"Reference", required:true },
+      { name:"status", label:"Status", type:"select", required:true, options:["draft","ordered","part_received","received","cancelled"].map((value)=>({value,label:value})) },
+      { name:"total_amount", label:"Total", type:"number", min:0, step:"0.01" },
+    ], row, async (values) => updateRecord("purchase_orders", row.id, values)))}
+    <h2 class="subsection-title">Order lines</h2>
+    ${orders.length ? `<button class="button secondary" id="add-order-line" type="button">${icon("plus")} Add order line</button>` : ""}
+    ${orders.length ? `<button class="button secondary" id="receive-order" type="button">Record delivery</button>` : ""}
+    </section>`;
+}
+
+async function renderReports() {
+  const [sales, expenses, inventory] = await Promise.all([
+    data("sales", { select:"status,total,completed_at", status:"eq.completed" }),
+    data("expenses", { select:"amount,incurred_at" }),
+    data("inventory_balances", { select:"quantity" }),
+  ]);
+  const salesTotal = sales.reduce((sum, item) => sum + Number(item.total || 0), 0);
+  const expenseTotal = expenses.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const units = inventory.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  const action = `<button class="button primary" id="add-expense" type="button">${icon("plus")} Expense</button>`;
+  return `${pageHeader("Reports", "Business intelligence", "Reporting based only on current business records.", action)}
+    <section class="report-cards"><div><span>Gross sales</span><strong>${formatCurrency(salesTotal)}</strong></div><div><span>Expenses</span><strong>${formatCurrency(expenseTotal)}</strong></div><div><span>Units in stock</span><strong>${units}</strong></div></section>`;
+}
+
+async function renderAssistant() {
+  return `${pageHeader("AI Assistant", "Business assistant", "Ask about the current shop data. Responses use only server-supplied aggregates and cannot execute transactions.", "")}
+    <section class="panel assistant-panel"><div class="assistant-intro"><span class="assistant-mark">${icon("sparkles")}</span><div><h2>RetailOS assistant</h2><p>Powered by openai/gpt-oss-20b through Groq.</p></div></div>
+      <div id="assistant-messages" class="assistant-messages" aria-live="polite"></div>
+      <form id="assistant-form" class="assistant-form"><label class="visually-hidden" for="assistant-input">Question</label><input id="assistant-input" name="message" maxlength="2000" placeholder="Ask about sales or stock…" required><button class="button primary" type="submit">Send</button></form></section>`;
+}
+
+async function renderSettings() {
+  const me = await api("/api/v1/me");
+  return `${pageHeader("Settings", "Administration", "Account and environment status.", "")}
+    <section class="panel settings-panel"><h2>Account</h2><div class="setting-row"><div><strong>Email</strong><span>${escapeHtml(me.email || "")}</span></div></div>
+    <div class="setting-row"><div><strong>Business</strong><span>${escapeHtml(business?.name || "Not configured")}</span></div></div>
+    <div class="setting-row"><div><strong>Branch</strong><span>${escapeHtml(branch?.name || "Not configured")}</span></div></div>
+    <button class="button secondary" id="sign-out" type="button">Sign out</button></section>`;
+}
+
+async function renderPage() {
+  if (!session) return authScreen();
+  if (!membership) return onboardingScreen();
+  const page = getCurrentPage(window.location.hash);
+  setNavigation(page);
+  document.querySelector("#topbar-date").textContent = new Intl.DateTimeFormat("en-GH", { weekday:"short", day:"numeric", month:"short", year:"numeric" }).format(new Date());
+  main.innerHTML = `<section class="loading-surface" aria-live="polite">Loading…</section>`;
+  try {
+    let html;
+    if (page === "overview") html = pageHeader("Overview", "Workspace", "Live shop summary.") + await renderOverview();
+    else if (page === "products") html = await renderProducts();
+    else if (page === "inventory") html = await renderInventory();
+    else if (page === "pos") html = await renderPos();
+    else if (page === "purchasing") html = await renderPurchasing();
+    else if (page === "receipts") html = await renderReceipts();
+    else if (page === "customers") html = await renderCustomers();
+    else if (page === "suppliers") html = await renderSuppliers();
+    else if (page === "reports") html = await renderReports();
+    else if (page === "assistant") html = await renderAssistant();
+    else html = await renderSettings();
+    main.innerHTML = html;
+    document.title = `${pageMetaTitle(page)} · RetailOS`;
+    bindPage(page);
+  } catch (error) {
+    main.innerHTML = `<section class="panel error-state"><h1>Could not load this page</h1><p>${escapeHtml(error.message)}</p><button class="button secondary" type="button" id="retry-page">Try again</button></section>`;
+    document.querySelector("#retry-page")?.addEventListener("click", renderPage);
   }
 }
 
-function bindPageControls(page) {
-  const search = document.querySelector("#table-search");
-  search?.addEventListener("input", () => {
-    const key = page === "inventory" ? "products" : page;
-    const rows = preview[key] ?? [];
-    const kind = ["products", "inventory"].includes(page) ? "products" : page;
-    document.querySelector("#listing-table").innerHTML = renderTable(rows, kind, search.value);
+function pageMetaTitle(page) {
+  return NAVIGATION.find((item) => item.id === page)?.label || "Overview";
+}
+
+function bindPage(page) {
+  document.querySelector("#add-product")?.addEventListener("click", () => document.querySelector("#add-product"));
+  document.querySelector("#add-record")?.addEventListener("click", () => renderPage());
+
+  document.querySelectorAll("[data-edit]").forEach((button) => {
+    const table = page === "products" ? (button.closest("tbody")?.querySelector("tr") ? null : null) : null;
+  });
+  document.querySelectorAll("[data-delete]").forEach((button) => button.addEventListener("click", async () => {
+    if (!window.confirm("Delete this record?")) return;
+  }));
+
+  document.querySelector("#sign-out")?.addEventListener("click", async () => {
+    await supabase.auth.signOut();
+  });
+
+  if (page === "products") bindProductActions();
+  if (page === "inventory") bindInventoryActions();
+  if (page === "pos") bindPosActions();
+  if (page === "purchasing") bindPurchasingActions();
+  if (page === "receipts") bindReceiptActions();
+  if (page === "customers" || page === "suppliers") bindSimpleActions(page);
+  if (page === "assistant") bindAssistantActions();
+  if (page === "reports") bindReportsActions();
+}
+
+function bindProductActions() {
+  document.querySelector("#add-product")?.addEventListener("click", async () => {
+    const categories = await data("categories", { select: "*", order: "name.asc" });
+    openRecord("Add product", [
+      { name:"name", label:"Product name", required:true },
+      { name:"base_sku", label:"Base SKU", required:true },
+      { name:"category_id", label:"Category", type:"select", options:categories.map((item)=>({value:item.id,label:item.name})) },
+      { name:"description", label:"Description", type:"textarea" },
+      { name:"image", label:"Product image", type:"file" },
+    ], null, async (values, formData) => {
+      const image = formData.get("image");
+      delete values.image;
+      values.business_id = membership.business_id;
+      const created = await insertRecord("products", values);
+      if (image instanceof File && image.size) {
+        const path = `${membership.business_id}/${created[0].id}/${crypto.randomUUID()}-${image.name}`;
+        const uploaded = await supabase.storage.from("product-images").upload(path, image);
+        if (uploaded.error) throw new Error(uploaded.error.message);
+        await updateRecord("products", created[0].id, { image_path:path });
+      }
+    });
+  });
+  document.querySelector("#add-variant")?.addEventListener("click", async () => {
+    const products = await data("products", { select:"*", is_active:"eq.true", order:"name.asc" });
+    openRecord("Add variant", [
+      { name:"product_id", label:"Product", type:"select", required:true, options:products.map((item)=>({value:item.id,label:item.name})) },
+      { name:"sku", label:"SKU", required:true },
+      { name:"barcode", label:"Barcode" },
+      { name:"size", label:"Size" },
+      { name:"colour", label:"Colour" },
+      { name:"retail_price", label:"Retail price", type:"number", required:true, min:0, step:"0.01" },
+      { name:"cost_price", label:"Cost price", type:"number", min:0, step:"0.01" },
+    ], null, async (values) => insertRecord("product_variants", { ...values, business_id:membership.business_id }));
+  });
+  bindRowActions(async (table, id) => {
+    const rows = await data(table, { select:"*", id:`eq.${id}` });
+    const row = rows[0];
+    if (!row) throw new Error("Record not found");
+    if (table === "products") {
+      const categories = await data("categories", { select:"*", order:"name.asc" });
+      openRecord("Edit product", [
+        { name:"name", label:"Product name", required:true },
+        { name:"base_sku", label:"Base SKU", required:true },
+        { name:"category_id", label:"Category", type:"select", options:categories.map((item)=>({value:item.id,label:item.name})) },
+        { name:"description", label:"Description", type:"textarea" },
+      ], row, async (values) => updateRecord(table, id, values));
+    } else {
+      openRecord("Edit variant", [
+        { name:"sku", label:"SKU", required:true },
+        { name:"barcode", label:"Barcode" },
+        { name:"size", label:"Size" },
+        { name:"colour", label:"Colour" },
+        { name:"retail_price", label:"Retail price", type:"number", required:true, min:0, step:"0.01" },
+        { name:"cost_price", label:"Cost price", type:"number", min:0, step:"0.01" },
+      ], row, async (values) => updateRecord(table, id, values));
+    }
   });
 }
 
-function showToast(message) {
-  const toast = document.createElement("div");
-  toast.className = "toast";
-  toast.textContent = message;
-  toastRegion.replaceChildren(toast);
-  window.setTimeout(() => toast.remove(), 4200);
+function bindRowActions(editHandler) {
+  document.querySelectorAll("[data-edit]").forEach((button) => button.addEventListener("click", async () => {
+    try { await editHandler(button.dataset.table, button.dataset.edit); }
+    catch (error) { toast(error.message, "error"); }
+  }));
+  document.querySelectorAll("[data-delete]").forEach((button) => button.addEventListener("click", async () => {
+    if (!window.confirm("Delete this record? This cannot be undone.")) return;
+    try {
+      await deleteRecord(button.dataset.table, button.dataset.delete);
+      toast("Record deleted");
+      await renderPage();
+    } catch (error) { toast(error.message, "error"); }
+  }));
+}
+
+function bindInventoryActions() {
+  document.querySelector("#inventory-adjust")?.addEventListener("click", async () => {
+    const variants = await data("product_variants", { select:"*", order:"sku.asc" });
+    openRecord("Adjust stock", [
+      { name:"variant_id", label:"Variant", type:"select", required:true, options:variants.map((item)=>({value:item.id,label:item.sku})) },
+      { name:"quantity_delta", label:"Quantity change", type:"number", required:true, step:"1" },
+      { name:"reason", label:"Reason", required:true },
+    ], null, async (values) => rpc("adjust_inventory", {
+      p_business_id:membership.business_id,
+      p_location_id:location.id,
+      p_variant_id:values.variant_id,
+      p_quantity_delta:Number(values.quantity_delta),
+      p_reason:values.reason,
+    }));
+  });
+}
+
+let posCart = new Map();
+
+function bindPosActions() {
+  posCart = new Map();
+  const search = document.querySelector("#pos-search");
+  search?.addEventListener("input", async () => {
+    const variants = await data("product_variants", { select:"*", is_active:"eq.true", order:"sku.asc" });
+    const balances = await data("inventory_balances", { select:"*", location_id:`eq.${location.id}` });
+    const balanceMap = new Map(balances.map((item)=>[item.variant_id,item.quantity]));
+    document.querySelector("#pos-catalog").innerHTML = renderPosCatalog(
+      variants.filter((variant)=>(balanceMap.get(variant.id)??0)>0),
+      balanceMap,
+      search.value,
+    );
+    bindPosCatalog();
+  });
+  bindPosCatalog();
+  document.querySelector("#pos-discount")?.addEventListener("input", updatePosTotal);
+
+  document.querySelector("#complete-sale")?.addEventListener("click", async () => {
+    if (!posCart.size) return;
+    const button = document.querySelector("#complete-sale");
+    button.disabled = true;
+    button.textContent = "Confirming…";
+    try {
+      const discount = Number(document.querySelector("#pos-discount").value || 0);
+      const method = document.querySelector("#pos-payment-method").value;
+      const items = [...posCart.values()].map((item)=>({variant_id:item.id, quantity:item.quantity}));
+      let total = [...posCart.values()].reduce((sum,item)=>sum + item.price*item.quantity,0) - discount;
+      total = Math.max(total,0);
+      const response = await rpc("complete_sale", {
+        p_business_id:membership.business_id,
+        p_branch_id:membership.branch_id,
+        p_location_id:location.id,
+        p_customer_id:null,
+        p_receipt_number:`RC-${Date.now()}`,
+        p_idempotency_key:crypto.randomUUID(),
+        p_discount:discount,
+        p_items:items,
+        p_payments:[{method,amount:total,external_reference:null}],
+      });
+      posCart.clear();
+      await renderPage();
+      toast(`Sale complete · ${response.receipt_number}`);
+      if (response.sale_id) openReceipt(response.sale_id);
+    } catch (error) {
+      toast(error.message, "error");
+      button.disabled = false;
+      button.textContent = "Complete sale";
+    }
+  });
+}
+
+function bindPosCatalog() {
+  document.querySelectorAll("[data-pos-variant]").forEach((button) => button.addEventListener("click", () => {
+    const id = button.dataset.posVariant;
+    const existing = posCart.get(id);
+    posCart.set(id, {
+      id,
+      sku:button.dataset.posSku,
+      price:Number(button.dataset.posPrice),
+      quantity:(existing?.quantity || 0)+1,
+    });
+    renderPosCart();
+  }));
+}
+
+function renderPosCart() {
+  const container = document.querySelector("#pos-cart-items");
+  if (!container) return;
+  if (!posCart.size) {
+    container.innerHTML = `<p class="empty-cell">No items in this sale.</p>`;
+  } else {
+    container.innerHTML = [...posCart.values()].map((item)=>`<div class="cart-row"><div><strong>${escapeHtml(item.sku)}</strong><small>${formatCurrency(item.price)} each</small></div><div class="cart-quantity"><button type="button" data-cart-minus="${item.id}" aria-label="Decrease quantity">−</button><span>${item.quantity}</span><button type="button" data-cart-plus="${item.id}" aria-label="Increase quantity">+</button></div></div>`).join("");
+  }
+  container.querySelectorAll("[data-cart-minus]").forEach((button)=>button.addEventListener("click",()=>{
+    const item = posCart.get(button.dataset.cartMinus);
+    if (item.quantity <= 1) posCart.delete(button.dataset.cartMinus);
+    else item.quantity -= 1;
+    renderPosCart();
+  }));
+  container.querySelectorAll("[data-cart-plus]").forEach((button)=>button.addEventListener("click",()=>{
+    const item = posCart.get(button.dataset.cartPlus);
+    item.quantity += 1;
+    renderPosCart();
+  }));
+  updatePosTotal();
+}
+
+function updatePosTotal() {
+  const discount = Number(document.querySelector("#pos-discount")?.value || 0);
+  const subtotal = [...posCart.values()].reduce((sum,item)=>sum+item.price*item.quantity,0);
+  const total = Math.max(subtotal-discount,0);
+  document.querySelector("#pos-total").textContent = formatCurrency(total);
+  document.querySelector("#complete-sale").disabled = posCart.size === 0;
+}
+
+function bindPurchasingActions() {
+  document.querySelector("#add-purchase-order")?.addEventListener("click", async () => {
+    const suppliers = await data("suppliers", { select:"*", order:"name.asc" });
+    openRecord("Add purchase order", [
+      { name:"reference", label:"Order reference", required:true },
+      { name:"supplier_id", label:"Supplier", type:"select", required:true, options:suppliers.map((item)=>({value:item.id,label:item.name})) },
+      { name:"status", label:"Status", type:"select", required:true, options:["draft","ordered","part_received","received","cancelled"].map((value)=>({value,label:value})) },
+      { name:"total_amount", label:"Total", type:"number", required:true, min:0, step:"0.01" },
+    ], null, async (values) => insertRecord("purchase_orders", {
+      ...values,
+      business_id:membership.business_id,
+      branch_id:membership.branch_id,
+      created_by:session.user.id,
+    }));
+  });
+  document.querySelector("#add-order-line")?.addEventListener("click", async () => {
+    const [orders, variants] = await Promise.all([
+      data("purchase_orders", { select:"*", order:"created_at.desc" }),
+      data("product_variants", { select:"*", order:"sku.asc" }),
+    ]);
+    openRecord("Add order line", [
+      { name:"purchase_order_id", label:"Purchase order", type:"select", required:true, options:orders.map((item)=>({value:item.id,label:item.reference})) },
+      { name:"variant_id", label:"Variant", type:"select", required:true, options:variants.map((item)=>({value:item.id,label:item.sku})) },
+      { name:"ordered_quantity", label:"Ordered quantity", type:"number", required:true, min:1, step:"1" },
+      { name:"unit_cost", label:"Unit cost", type:"number", required:true, min:0, step:"0.01" },
+    ], null, async (values) => insertRecord("purchase_order_items", {
+      purchase_order_id:values.purchase_order_id,
+      variant_id:values.variant_id,
+      ordered_quantity:Number(values.ordered_quantity),
+      unit_cost:Number(values.unit_cost),
+    }));
+  });
+  document.querySelector("#receive-order")?.addEventListener("click", async () => {
+    const [orders, items, variants] = await Promise.all([
+      data("purchase_orders", { select:"*", order:"created_at.desc" }),
+      data("purchase_order_items", { select:"*" }),
+      data("product_variants", { select:"*", order:"sku.asc" }),
+    ]);
+    openRecord("Record delivery", [
+      { name:"purchase_order_id", label:"Purchase order", type:"select", required:true, options:orders.map((item)=>({value:item.id,label:item.reference})) },
+      { name:"receipt_reference", label:"Delivery reference", required:true },
+      { name:"variant_id", label:"Variant", type:"select", required:true, options:variants.map((item)=>({value:item.id,label:item.sku})) },
+      { name:"quantity", label:"Quantity received", type:"number", required:true, min:1, step:"1" },
+    ], null, async (values) => {
+      const orderItem = items.find((item)=>item.purchase_order_id===values.purchase_order_id && item.variant_id===values.variant_id);
+      if (!orderItem) throw new Error("Add this variant to the purchase order before receiving it.");
+      await rpc("receive_purchase", {
+        p_business_id:membership.business_id,
+        p_purchase_order_id:values.purchase_order_id,
+        p_location_id:location.id,
+        p_receipt_reference:values.receipt_reference,
+        p_items:[{variant_id:values.variant_id,quantity:Number(values.quantity)}],
+      });
+    });
+  });
+  bindRowActions(async (table,id) => {
+    const rows = await data(table, { id:`eq.${id}` });
+    if (!rows[0]) throw new Error("Record not found");
+    openRecord("Edit purchase order", [
+      { name:"reference", label:"Reference", required:true },
+      { name:"status", label:"Status", type:"select", required:true, options:["draft","ordered","part_received","received","cancelled"].map((value)=>({value,label:value})) },
+      { name:"total_amount", label:"Total", type:"number", min:0, step:"0.01" },
+    ], rows[0], async (values)=>updateRecord(table,id,values));
+  });
+}
+
+async function renderReceipts() {
+  const receipts = await data("receipts", { select:"*,sales(*)", order:"issued_at.desc" });
+  if (!receipts.length) return `${pageHeader("Receipts","Transactions","Find and review server-issued receipts.","")}<section class="panel"><p class="empty-cell">No receipts yet.</p></section>`;
+  return `${pageHeader("Receipts","Transactions","Download or print server-issued receipts.","")}
+    <section class="panel listing-panel"><div class="table-scroll"><table><thead><tr><th>Receipt</th><th>Status</th><th>Total</th><th>Actions</th></tr></thead><tbody>
+      ${receipts.map((receipt)=>`<tr><td><code>${escapeHtml(receipt.receipt_number)}</code></td><td>${escapeHtml(receipt.sales?.status||"")}</td><td class="numeric">${formatCurrency(Number(receipt.sales?.total||0))}</td><td class="row-actions"><button class="icon-button" type="button" data-download-receipt="${receipt.sale_id}" aria-label="Download PDF">${icon("receipt")}</button><button class="icon-button" type="button" data-print-receipt="${receipt.sale_id}" aria-label="Print receipt">${icon("menu")}</button>${receipt.sales?.status==="completed"?`<button class="button secondary" type="button" data-refund="${receipt.sale_id}">Refund</button>`:""}</td></tr>`).join("")}
+    </tbody></table></div></section>`;
+}
+
+function bindReceiptActions() {
+  document.querySelectorAll("[data-download-receipt]").forEach((button)=>button.addEventListener("click",()=>openReceipt(button.dataset.downloadReceipt,false)));
+  document.querySelectorAll("[data-print-receipt]").forEach((button)=>button.addEventListener("click",()=>openReceipt(button.dataset.printReceipt,true)));
+  document.querySelectorAll("[data-refund]").forEach((button)=>button.addEventListener("click",async()=>{
+    if (!window.confirm("Refund this completed sale and restore its stock?")) return;
+    const reason=window.prompt("Refund reason");
+    if (!reason?.trim()) return;
+    try {
+      await rpc("refund_sale",{p_sale_id:button.dataset.refund,p_reason:reason.trim()});
+      toast("Sale refunded and stock restored");
+      await renderPage();
+    } catch(error){toast(error.message,"error");}
+  }));
+}
+
+function bindReportsActions() {
+  document.querySelector("#add-expense")?.addEventListener("click",()=>{
+    openRecord("Add expense",[
+      {name:"category",label:"Category",required:true},
+      {name:"description",label:"Description",type:"textarea"},
+      {name:"amount",label:"Amount",type:"number",required:true,min:0,step:"0.01"},
+      {name:"incurred_at",label:"Incurred date",type:"datetime-local"},
+    ],null,async(values)=>{
+      if (values.incurred_at) values.incurred_at=new Date(values.incurred_at).toISOString();
+      await insertRecord("expenses",{...values,business_id:membership.business_id,branch_id:membership.branch_id,created_by:session.user.id});
+    });
+  });
+}
+
+async function openReceipt(saleId, print) {
+  try {
+    const response = await fetch(`${API_BASE}/api/v1/receipts/${saleId}/pdf`, {
+      headers:{Authorization:`Bearer ${session.access_token}`},
+    });
+    if (!response.ok) throw new Error("Receipt PDF could not be generated");
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    if (print) {
+      const win = window.open("", "_blank");
+      if (!win) throw new Error("Allow pop-ups to print the receipt");
+      win.document.write(`<iframe src="${url}" style="border:0;width:100%;height:100%"></iframe>`);
+      win.document.close();
+      win.onload = () => win.print();
+    } else {
+      const link = document.createElement("a");
+      link.href=url;
+      link.download=`RetailOS-${saleId}.pdf`;
+      link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }
+  } catch (error) { toast(error.message,"error"); }
+}
+
+function bindSimpleActions(page) {
+  const table = page === "customers" ? "customers" : "suppliers";
+  const fields = page === "customers"
+    ? [
+        {name:"name",label:"Customer name",required:true},
+        {name:"email",label:"Email",type:"email"},
+        {name:"phone",label:"Phone"},
+      ]
+    : [
+        {name:"name",label:"Supplier name",required:true},
+        {name:"contact_name",label:"Contact name"},
+        {name:"email",label:"Email",type:"email"},
+        {name:"phone",label:"Phone"},
+        {name:"address",label:"Address",type:"textarea"},
+      ];
+  document.querySelector("#add-record")?.addEventListener("click",()=>openRecord(page==="customers"?"Add customer":"Add supplier",fields,null,async(values)=>insertRecord(table,{...values,business_id:membership.business_id})));
+  bindRowActions(async (rowTable,id)=>{
+    const rows=await data(rowTable,{select:"*",id:`eq.${id}`});
+    openRecord(page==="customers"?"Edit customer":"Edit supplier",fields,rows[0],async(values)=>updateRecord(rowTable,id,values));
+  });
+}
+
+function bindAssistantActions() {
+  document.querySelector("#assistant-form")?.addEventListener("submit", async (event)=>{
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const message=String(form.get("message")).trim();
+    if (!message) return;
+    const messages=document.querySelector("#assistant-messages");
+    messages.insertAdjacentHTML("beforeend",`<div class="assistant-message assistant-user">${escapeHtml(message)}</div>`);
+    event.currentTarget.querySelector("button").disabled=true;
+    try {
+      const response=await api("/api/v1/ai",{method:"POST",body:JSON.stringify({message})});
+      messages.insertAdjacentHTML("beforeend",`<div class="assistant-message assistant-answer">${escapeHtml(response.answer)}</div>`);
+      event.currentTarget.reset();
+    } catch(error) {
+      messages.insertAdjacentHTML("beforeend",`<div class="assistant-message assistant-error">${escapeHtml(error.message)}</div>`);
+    } finally {
+      event.currentTarget.querySelector("button").disabled=false;
+    }
+  });
+}
+
+async function initialize() {
+  const config = await api("/api/v1/config");
+  supabase = window.supabase.createClient(config.supabase_url, config.supabase_anon_key);
+  const initial = await supabase.auth.getSession();
+  session = initial.data.session;
+  if (session) {
+    await loadWorkspace();
+  }
+  await renderPage();
+
+  supabase.auth.onAuthStateChange(async (_event, nextSession) => {
+    session = nextSession;
+    if (session) await loadWorkspace();
+    else membership = null;
+    await renderPage();
+  });
+
+  document.querySelector("#open-command-menu")?.addEventListener("click", openCommandMenu);
+  document.querySelector("#sidebar-toggle")?.addEventListener("click", (event)=>{
+    const collapsed=document.body.classList.toggle("sidebar-collapsed");
+    localStorage.setItem("retailos-sidebar-collapsed",String(collapsed));
+    event.currentTarget.setAttribute("aria-label",collapsed?"Expand sidebar":"Collapse sidebar");
+  });
+  document.body.addEventListener("click",(event)=>{
+    if (event.target.closest("[data-open-mobile-menu]")) document.querySelector("#mobile-menu-dialog").showModal();
+    if (event.target.closest("[data-close-mobile-menu]")) document.querySelector("#mobile-menu-dialog").close();
+  });
+  document.querySelectorAll("[data-close-record]").forEach((button)=>button.addEventListener("click",()=>recordDialog.close()));
+  recordDialog?.addEventListener("click",(event)=>{ if(event.target===recordDialog) recordDialog.close(); });
+  document.addEventListener("keydown",(event)=>{
+    if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="k"){
+      event.preventDefault();
+      openCommandMenu();
+    }
+  });
+  window.addEventListener("hashchange",renderPage);
+  if(localStorage.getItem("retailos-sidebar-collapsed")==="true") document.body.classList.add("sidebar-collapsed");
 }
 
 function openCommandMenu() {
-  commandDialog.showModal();
-  commandInput.value = "";
-  renderCommandResults("");
-  commandInput.focus();
+  const dialog=document.querySelector("#command-dialog");
+  const input=document.querySelector("#command-input");
+  const results=document.querySelector("#command-results");
+  dialog.showModal();
+  input.value="";
+  const render=(query="")=>{
+    const normalized=query.trim().toLowerCase();
+    results.innerHTML=NAVIGATION.filter((item)=>item.label.toLowerCase().includes(normalized)).map((item)=>`<a class="command-result" href="#${item.id}" data-close-command>${icon(item.icon)}<span>${escapeHtml(item.label)}</span><kbd>↵</kbd></a>`).join("") || `<p class="command-empty">No pages found.</p>`;
+  };
+  render();
+  input.oninput=()=>render(input.value);
+  dialog.onclick=(event)=>{ if(event.target===dialog) dialog.close(); };
+  results.onclick=(event)=>{ if(event.target.closest("[data-close-command]")) dialog.close(); };
+  input.focus();
 }
 
-function renderCommandResults(query) {
-  const results = filterRows(NAVIGATION, query, ["label"]);
-  document.querySelector("#command-results").innerHTML = results.length
-    ? results.map((item) => `<a class="command-result" href="#${item.id}" data-close-command>${iconsSvg(item.icon)}<span>${escapeHtml(item.label)}</span><kbd>↵</kbd></a>`).join("")
-    : `<p class="command-empty">No pages found.</p>`;
-}
-
-desktopNav.addEventListener("click", () => window.setTimeout(() => document.querySelector("#main-content h1")?.focus(), 0));
-document.body.addEventListener("click", (event) => {
-  const openMenu = event.target.closest("[data-open-mobile-menu]");
-  const closeMenu = event.target.closest("[data-close-mobile-menu]");
-  const commandLink = event.target.closest("[data-close-command]");
-  if (openMenu) document.querySelector("#mobile-menu-dialog").showModal();
-  if (closeMenu) document.querySelector("#mobile-menu-dialog").close();
-  if (commandLink) commandDialog.close();
-});
-document.querySelector("[data-close-mobile-menu]").addEventListener("click", () => document.querySelector("#mobile-menu-dialog").close());
-document.querySelector("#open-command-menu").addEventListener("click", openCommandMenu);
-commandInput.addEventListener("input", () => renderCommandResults(commandInput.value));
-document.querySelector("#sidebar-toggle").addEventListener("click", (event) => {
-  const collapsed = document.body.classList.toggle("sidebar-collapsed");
-  localStorage.setItem("retailos-sidebar-collapsed", String(collapsed));
-  event.currentTarget.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
-  event.currentTarget.title = collapsed ? "Expand sidebar" : "Collapse sidebar";
-});
-commandDialog.addEventListener("click", (event) => {
-  if (event.target === commandDialog) commandDialog.close();
-});
-document.querySelector("#mobile-menu-dialog").addEventListener("click", (event) => {
-  if (event.target === event.currentTarget) event.currentTarget.close();
-});
-document.querySelector("#mobile-menu-dialog").addEventListener("touchstart", (event) => {
-  document.querySelector("#mobile-menu-dialog").dataset.touchStartY = String(event.touches[0].clientY);
-}, { passive: true });
-document.querySelector("#mobile-menu-dialog").addEventListener("touchend", (event) => {
-  const start = Number(event.currentTarget.dataset.touchStartY);
-  if (start && event.changedTouches[0].clientY - start > 90) event.currentTarget.close();
-}, { passive: true });
-document.addEventListener("keydown", (event) => {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-    event.preventDefault();
-    openCommandMenu();
-  }
-  if (event.key === "Escape" && !commandDialog.open && document.querySelector("#mobile-menu-dialog").open) {
-    document.querySelector("#mobile-menu-dialog").close();
-  }
+initialize().catch((error)=>{
+  main.innerHTML=`<section class="panel error-state"><h1>RetailOS could not start</h1><p>${escapeHtml(error.message)}</p><button class="button secondary" type="button" onclick="location.reload()">Try again</button></section>`;
 });
 
-if (localStorage.getItem("retailos-sidebar-collapsed") === "true") {
-  document.body.classList.add("sidebar-collapsed");
-  document.querySelector("#sidebar-toggle").setAttribute("aria-label", "Expand sidebar");
-}
-window.addEventListener("hashchange", renderPage);
-renderPage();

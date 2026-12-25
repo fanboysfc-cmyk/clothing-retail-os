@@ -11,6 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script type="module" src="/src/app.js"></script>
   </head>
   <body>
@@ -67,6 +68,9 @@
         </button>
       </div>
       <nav class="mobile-menu-links" id="mobile-menu-links" aria-label="All pages"></nav>
+    </dialog>
+    <dialog class="record-dialog" id="record-dialog" aria-labelledby="record-dialog-title">
+      <form id="record-form"></form>
     </dialog>
     <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
   </body>
