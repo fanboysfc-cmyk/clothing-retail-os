@@ -187,6 +187,15 @@ async function authScreen() {
         body: JSON.stringify({ email, password }),
       });
       toast(response.message);
+      if (response.access_token && response.refresh_token) {
+        await supabase.auth.setSession({
+          access_token: response.access_token,
+          refresh_token: response.refresh_token,
+        });
+        session = await supabase.auth.getSession().then((result) => result.data.session);
+        await loadWorkspace();
+        await renderPage();
+      }
     } catch (error) {
       toast(error.message, "error");
     } finally {

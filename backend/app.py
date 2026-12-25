@@ -181,12 +181,17 @@ async def auth_signup(request: Request) -> dict[str, Any]:
     if response.status_code >= 400:
         provider = response.json() if response.headers.get("content-type", "").startswith("application/json") else {}
         code = provider.get("error_code")
+        if response.status_code == 429:
+            raise HTTPException(status_code=429, detail="Account creation is temporarily rate limited. Try again shortly.")
         if code in {"email_address_invalid", "weak_password", "signup_disabled"}:
             raise HTTPException(status_code=400, detail="The account could not be created")
         raise HTTPException(status_code=400, detail="The account could not be created")
+    payload = response.json()
     return {
-        "message": "If account registration is available, check email to confirm the account.",
-        "user": response.json().get("user"),
+        "message": "Account created. Continue to shop setup.",
+        "user": payload.get("user"),
+        "access_token": payload.get("access_token"),
+        "refresh_token": payload.get("refresh_token"),
     }
 
 
