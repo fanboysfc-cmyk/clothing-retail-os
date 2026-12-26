@@ -80,7 +80,7 @@ def validate_email(email: str) -> str:
 
 def validate_password(password: str) -> None:
     if (
-        len(password) < 12
+        len(password) < 8
         or not re.search(r"[a-z]", password)
         or not re.search(r"[A-Z]", password)
         or not re.search(r"\d", password)
@@ -88,7 +88,7 @@ def validate_password(password: str) -> None:
     ):
         raise HTTPException(
             status_code=422,
-            detail="Password must be 12+ characters with uppercase, lowercase, number and symbol",
+            detail="Password must be 8+ characters with uppercase, lowercase, number and symbol",
         )
 
 

@@ -52,7 +52,7 @@ export function isValidEmail(email) {
 
 export function isStrongPassword(password) {
   const value = String(password);
-  return value.length >= 12
+  return value.length >= 8
     && /[a-z]/.test(value)
     && /[A-Z]/.test(value)
     && /\d/.test(value)

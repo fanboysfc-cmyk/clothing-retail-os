@@ -303,6 +303,25 @@ td code { color: #515b54; font-family: "JetBrains Mono", monospace; font-size: 1
   padding: 10px 12px;
   color: var(--charcoal);
 }
+.auth-password-group { margin-bottom:16px; }
+.auth-password-group > label { margin-bottom:7px; }
+.auth-password-field { position:relative; }
+.auth-password-field input { padding-right:68px; }
+.auth-password-toggle {
+  position:absolute;
+  top:50%;
+  right:8px;
+  min-height:32px;
+  padding:4px 7px;
+  transform:translateY(-50%);
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:var(--green-enterprise);
+  font:inherit;
+  cursor:pointer;
+}
+.auth-password-toggle:focus-visible { outline:2px solid var(--green-enterprise); outline-offset:2px; }
 .record-fields textarea { min-height: 96px; resize: vertical; }
 .auth-primary { width:100%; }
 .auth-password-hint {

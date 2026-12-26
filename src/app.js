@@ -1,4 +1,4 @@
-import { NAVIGATION, escapeHtml, formatCurrency, getCurrentPage } from "./core.js";
+import { NAVIGATION, escapeHtml, formatCurrency, getCurrentPage, isStrongPassword } from "./core.js";
 
 const API_BASE = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
   ? "http://127.0.0.1:8001"
@@ -50,7 +50,7 @@ function userFacingError(error, fallback = "The action could not be completed. P
   const message = String(error?.message || "").trim();
   const safeMessages = [
     "Email or password is incorrect",
-    "Password must be 12+ characters with uppercase, lowercase, number and symbol",
+    "Password must be 8+ characters with uppercase, lowercase, number and symbol",
     "Passwords do not match",
     "Too many authentication attempts. Try again later.",
     "Account creation is temporarily rate limited. Try again shortly.",
@@ -171,9 +171,9 @@ async function authScreen() {
       <p>${isSignUp ? "Create your secure RetailOS employee account." : isReset ? "Enter your account email to receive reset instructions." : "Use your authorised employee account."}</p>
       <form id="auth-form">
         <label>Email<input id="auth-email" name="email" type="email" autocomplete="email" maxlength="254" required></label>
-        ${isReset ? "" : `<label>Password<input id="auth-password" name="password" type="password" autocomplete="${isSignUp ? "new-password" : "current-password"}" minlength="${isSignUp ? "12" : "1"}" maxlength="128" required></label>`}
-        ${isSignUp ? `<label>Confirm password<input id="auth-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
-          <p class="auth-password-hint">Passwords require 12+ characters, uppercase, lowercase, number and symbol.</p>` : ""}
+        ${isReset ? "" : `<div class="auth-password-group"><label for="auth-password">Password</label><div class="auth-password-field"><input id="auth-password" name="password" type="password" autocomplete="${isSignUp ? "new-password" : "current-password"}" minlength="${isSignUp ? "8" : "1"}" maxlength="128" required><button class="auth-password-toggle" type="button" data-password-toggle aria-controls="auth-password" aria-label="Show password" aria-pressed="false">Show</button></div></div>`}
+        ${isSignUp ? `<div class="auth-password-group"><label for="auth-password-confirm">Confirm password</label><div class="auth-password-field"><input id="auth-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required><button class="auth-password-toggle" type="button" data-password-toggle aria-controls="auth-password-confirm" aria-label="Show confirmation password" aria-pressed="false">Show</button></div></div>
+          <p class="auth-password-hint">Passwords require 8+ characters, uppercase, lowercase, number and symbol.</p>` : ""}
         <button class="button primary auth-primary" type="submit">${isSignUp ? "Create account" : isReset ? "Send reset email" : "Sign in securely"}</button>
       </form>
       <div class="auth-actions">
@@ -186,6 +186,18 @@ async function authScreen() {
     document.querySelector("#auth-reset")?.addEventListener("click", () => renderAuth("reset"));
     document.querySelector("#auth-back-signin")?.addEventListener("click", () => renderAuth("signin"));
     document.querySelector("#auth-back-signin-reset")?.addEventListener("click", () => renderAuth("signin"));
+
+    document.querySelectorAll("[data-password-toggle]").forEach((toggle) => {
+      const input = document.getElementById(toggle.getAttribute("aria-controls"));
+      if (!input) return;
+      toggle.addEventListener("click", () => {
+        const isVisible = input.type === "password";
+        input.type = isVisible ? "text" : "password";
+        toggle.textContent = isVisible ? "Hide" : "Show";
+        toggle.setAttribute("aria-label", `${isVisible ? "Hide" : "Show"} ${input.name === "password_confirm" ? "confirmation password" : "password"}`);
+        toggle.setAttribute("aria-pressed", String(isVisible));
+      });
+    });
 
     document.querySelector("#auth-form").onsubmit = async (event) => {
       event.preventDefault();
@@ -201,14 +213,8 @@ async function authScreen() {
         return;
       }
       if (isSignUp) {
-        const strongPassword =
-          password.length >= 12 &&
-          /[a-z]/.test(password) &&
-          /[A-Z]/.test(password) &&
-          /\d/.test(password) &&
-          /[^A-Za-z0-9]/.test(password);
-        if (!strongPassword) {
-          toast("Password must be 12+ characters with uppercase, lowercase, number and symbol.", "error");
+        if (!isStrongPassword(password)) {
+          toast("Password must be 8+ characters with uppercase, lowercase, number and symbol.", "error");
           document.querySelector("#auth-password")?.focus();
           return;
         }
@@ -265,6 +271,14 @@ async function authScreen() {
         if (passwordInput) passwordInput.value = "";
         const confirmInput = document.querySelector("#auth-password-confirm");
         if (confirmInput) confirmInput.value = "";
+        document.querySelectorAll("[data-password-toggle]").forEach((toggle) => {
+          const input = document.getElementById(toggle.getAttribute("aria-controls"));
+          if (!input) return;
+          input.type = "password";
+          toggle.textContent = "Show";
+          toggle.setAttribute("aria-label", input.name === "password_confirm" ? "Show confirmation password" : "Show password");
+          toggle.setAttribute("aria-pressed", "false");
+        });
       }
     };
   }

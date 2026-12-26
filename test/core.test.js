@@ -39,6 +39,8 @@ test("authentication rejects invalid email and weak passwords", () => {
   assert.equal(isValidEmail("AMA O'NEIL@example.com"), false);
   assert.equal(isStrongPassword("AllLowercase1"), false);
   assert.equal(isStrongPassword("StrongPassword1!"), true);
+  assert.equal(isStrongPassword("Abc123!x"), true);
+  assert.equal(isStrongPassword("Abc12!x"), false);
 });
 
 test("login screen exposes a dedicated create-account form", () => {
@@ -46,6 +48,10 @@ test("login screen exposes a dedicated create-account form", () => {
   assert.match(appSource, /isSignUp \? "Create account"/);
   assert.match(appSource, /name="password_confirm"/);
   assert.match(appSource, /type="email" autocomplete="email"/);
+  assert.match(appSource, /minlength="8"/);
+  assert.match(appSource, /data-password-toggle aria-controls="auth-password"/);
+  assert.match(appSource, /input\.type = isVisible \? "text" : "password"/);
+  assert.match(appSource, /aria-pressed", String\(isVisible\)/);
 });
 
 test("CRUD requests send an object and modal close handlers are present", () => {
