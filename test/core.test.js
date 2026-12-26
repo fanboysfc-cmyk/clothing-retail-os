@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { NAVIGATION, escapeHtml, filterRows, formatCurrency, getCurrentPage, isValidEmail, isStrongPassword } from "../src/core.js";
+import { NAVIGATION, escapeHtml, filterRows, formatCurrency, getCurrentPage, isValidEmail, isStrongPassword, POS_TEST_PRODUCTS, POS_TEST_STOCK_TARGET } from "../src/core.js";
 
 test("navigation includes the required operational areas", () => {
   const labels = NAVIGATION.map(({ label }) => label);
@@ -84,4 +84,28 @@ test("system guide explains business and technical components", () => {
   assert.match(appSource, /Technical components/);
   assert.match(htmlSource, /How RetailOS works/);
   assert.match(htmlSource, /id="guide-dialog"/);
+});
+
+test("POS test catalog has distinct clothing variants and stock levels", () => {
+  const skus = POS_TEST_PRODUCTS.flatMap((product) => product.variants.map((variant) => variant.sku));
+  assert.equal(POS_TEST_PRODUCTS.length, 3);
+  assert.equal(skus.length, 6);
+  assert.equal(new Set(skus).size, skus.length);
+  assert.ok(POS_TEST_PRODUCTS.every((product) => product.baseSku.startsWith("POS-TEST-")));
+  assert.equal(POS_TEST_STOCK_TARGET, 8);
+});
+
+test("POS offers manager-loaded sample stock and uses skeleton loading without pulsing dots", () => {
+  const appSource = fs.readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+  const htmlSource = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const stylesSource = fs.readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  assert.match(appSource, /loadPosTestCatalog/);
+  assert.match(appSource, /p_reason: "POS test sample stock"/);
+  assert.match(appSource, /Use a test branch/);
+  assert.match(appSource, /testCatalogButton\.disabled = posCart\.size > 0/);
+  assert.match(appSource, /pageSkeleton\(page\)/);
+  assert.match(appSource, /productNames\.get\(variant\.product_id\)/);
+  assert.match(stylesSource, /@keyframes skeleton-shimmer/);
+  assert.doesNotMatch(`${stylesSource}\n${htmlSource}`, /environment-dot|animation[^;]*pulse|@keyframes\s+pulse/i);
+  assert.match(htmlSource, /Production workspace/);
 });

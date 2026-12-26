@@ -1,4 +1,4 @@
-import { NAVIGATION, escapeHtml, formatCurrency, getCurrentPage, isStrongPassword } from "./core.js";
+import { NAVIGATION, escapeHtml, formatCurrency, getCurrentPage, isStrongPassword, POS_TEST_CATEGORY, POS_TEST_PRODUCTS, POS_TEST_STOCK_TARGET } from "./core.js";
 
 const API_BASE = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
   ? "http://127.0.0.1:8001"
@@ -165,6 +165,7 @@ async function authScreen() {
   function renderAuth(mode) {
     const isSignUp = mode === "signup";
     const isReset = mode === "reset";
+    main.setAttribute("aria-busy", "false");
     main.innerHTML = `<section class="auth-card">
       <div class="auth-brand"><span class="brand-mark">SP</span><strong>RetailOS</strong></div>
       <h1>${isSignUp ? "Create account" : isReset ? "Reset password" : "Sign in"}</h1>
@@ -287,6 +288,7 @@ async function authScreen() {
 }
 
 async function onboardingScreen() {
+  main.setAttribute("aria-busy", "false");
   main.innerHTML = `<section class="panel onboarding"><h1>Set up your shop</h1><p>Create the first business and branch. This creates the owner account and a main stock location.</p>
     <form id="onboarding-form"><label>Business name<input name="business_name" required minlength="2"></label>
     <label>First branch<input name="branch_name" required minlength="2"></label>
@@ -436,25 +438,34 @@ async function renderInventory() {
 }
 
 async function renderPos() {
-  const [variants, balances] = await Promise.all([
+  const [variants, balances, products] = await Promise.all([
     data("product_variants", { select: "*", is_active: "eq.true", order: "sku.asc" }),
     data("inventory_balances", { select: "*", location_id: `eq.${location.id}` }),
+    data("products", { select: "id,name" }),
   ]);
   const balanceMap = new Map(balances.map((item) => [item.variant_id, item.quantity]));
+  const productNames = new Map(products.map((product) => [product.id, product.name]));
   const inStock = variants.filter((variant) => (balanceMap.get(variant.id) ?? 0) > 0);
-  return `${pageHeader("Point of sale", "Sales", "Select an available variant and confirm a server-checked sale.")}
-    <section class="pos-layout"><article class="panel pos-products"><div class="listing-toolbar"><label class="table-search">${icon("search")}<input id="pos-search" type="search" placeholder="Search or scan SKU" autocomplete="off"></label></div><div id="pos-catalog">${renderPosCatalog(inStock, balanceMap)}</div></article>
+  const canManageStock = membership.role === "owner" || membership.role === "manager";
+  const testCatalogAction = canManageStock
+    ? `<button class="button secondary" id="load-pos-test-data" type="button">Load / restore POS test catalog</button>`
+    : "";
+  const testCatalogNotice = canManageStock
+    ? `<p class="inline-notice pos-test-note">Adds fictional products and audited stock to this branch only; it does not create a sale. Use a test branch.</p>`
+    : "";
+  return `${pageHeader("Point of sale", "Sales", "Select an available variant and confirm a server-checked sale.", testCatalogAction)}${testCatalogNotice}
+    <section class="pos-layout"><article class="panel pos-products"><div class="listing-toolbar"><label class="table-search">${icon("search")}<input id="pos-search" type="search" placeholder="Search product or SKU" autocomplete="off"></label></div><div id="pos-catalog">${renderPosCatalog(inStock, balanceMap, productNames)}</div></article>
     <aside class="panel pos-cart"><h2>Sale</h2><div id="pos-cart-items"><p class="empty-cell">No items in this sale.</p></div><label>Discount (GH₵)<input id="pos-discount" type="number" min="0" step="0.01" value="0"></label>
     <label>Payment method<select id="pos-payment-method"><option value="cash">Cash</option><option value="mobile_money">Mobile money</option><option value="card">Card</option></select></label>
     <div class="pos-total"><span>Total</span><strong id="pos-total">GH₵ 0.00</strong></div><button class="button primary pos-submit" id="complete-sale" type="button" disabled>Complete sale</button></aside></section>`;
 }
 
-function renderPosCatalog(variants, balanceMap, query = "") {
+function renderPosCatalog(variants, balanceMap, productNames, query = "") {
   const normalized = query.trim().toLowerCase();
-  const rows = variants.filter((variant) => `${variant.sku} ${variant.size || ""} ${variant.colour || ""}`.toLowerCase().includes(normalized));
+  const rows = variants.filter((variant) => `${productNames.get(variant.product_id) || ""} ${variant.sku} ${variant.size || ""} ${variant.colour || ""}`.toLowerCase().includes(normalized));
   if (!rows.length) return `<p class="empty-cell">No available matching variants.</p>`;
-  return `<div class="pos-grid">${rows.map((variant) => `<button class="pos-product" type="button" data-pos-variant="${variant.id}" data-pos-price="${variant.retail_price}" data-pos-sku="${escapeHtml(variant.sku)}">
-    <span class="pos-variant-sku">${escapeHtml(variant.sku)}</span><strong>${escapeHtml([variant.size, variant.colour].filter(Boolean).join(" · ") || "Standard")}</strong><span>${formatCurrency(Number(variant.retail_price))}</span><small>${balanceMap.get(variant.id) ?? 0} available</small>
+  return `<div class="pos-grid">${rows.map((variant) => `<button class="pos-product" type="button" data-pos-variant="${variant.id}" data-pos-price="${variant.retail_price}" data-pos-sku="${escapeHtml(variant.sku)}" data-pos-product="${escapeHtml(productNames.get(variant.product_id) || "Clothing item")}">
+    <strong>${escapeHtml(productNames.get(variant.product_id) || "Clothing item")}</strong><span>${escapeHtml([variant.size, variant.colour].filter(Boolean).join(" · ") || "Standard")}</span><span class="pos-variant-sku">${escapeHtml(variant.sku)}</span><span>${formatCurrency(Number(variant.retail_price))}</span><small>${balanceMap.get(variant.id) ?? 0} available</small>
   </button>`).join("")}</div>`;
 }
 
@@ -602,7 +613,8 @@ async function renderPage() {
   const page = getCurrentPage(window.location.hash);
   setNavigation(page);
   document.querySelector("#topbar-date").textContent = new Intl.DateTimeFormat("en-GH", { weekday:"short", day:"numeric", month:"short", year:"numeric" }).format(new Date());
-  main.innerHTML = `<section class="loading-surface" aria-live="polite">Loading…</section>`;
+  main.setAttribute("aria-busy", "true");
+  main.innerHTML = pageSkeleton(page);
   try {
     let html;
     if (page === "overview") html = pageHeader("Overview", "Workspace", "Live shop summary.") + await renderOverview();
@@ -617,16 +629,45 @@ async function renderPage() {
     else if (page === "assistant") html = await renderAssistant();
     else html = await renderSettings();
     main.innerHTML = html;
+    main.setAttribute("aria-busy", "false");
     document.title = `${pageMetaTitle(page)} · RetailOS`;
     bindPage(page);
   } catch (error) {
     main.innerHTML = `<section class="panel error-state"><h1>Could not load this page</h1><p>This page could not be loaded. Please try again.</p><button class="button secondary" type="button" id="retry-page">Try again</button></section>`;
+    main.setAttribute("aria-busy", "false");
     document.querySelector("#retry-page")?.addEventListener("click", renderPage);
   }
 }
 
 function pageMetaTitle(page) {
   return NAVIGATION.find((item) => item.id === page)?.label || "Overview";
+}
+
+function pageSkeleton(page) {
+  const skeleton = (size) => `<span class="skeleton skeleton-${size}"></span>`;
+  const header = `<div class="skeleton-page-heading" aria-hidden="true">${skeleton("eyebrow")} ${skeleton("heading")} ${skeleton("copy")}</div>`;
+  const metrics = `<div class="skeleton-metrics" aria-hidden="true">${Array.from({ length: 4 }, () => `<div class="skeleton-metric">${skeleton("copy")} ${skeleton("value")}</div>`).join("")}</div>`;
+  const rows = Array.from({ length: 5 }, () => `<div class="skeleton-table-row">${skeleton("cell")} ${skeleton("cell")} ${skeleton("cell")} ${skeleton("cell")}</div>`).join("");
+  const table = `<section class="panel skeleton-table" aria-hidden="true"><div class="skeleton-toolbar">${skeleton("search")}</div>${rows}</section>`;
+
+  if (page === "pos") {
+    return `<section class="loading-surface" role="status" aria-label="Loading point of sale">
+      <span class="visually-hidden">Loading point of sale…</span>${header}
+      <div class="skeleton-pos-layout" aria-hidden="true"><section class="panel skeleton-pos-catalog">
+        <div class="skeleton-toolbar">${skeleton("search")}</div>
+        <div class="skeleton-pos-grid">${Array.from({ length: 6 }, () => `<div class="skeleton-pos-card">${skeleton("copy")} ${skeleton("copy")} ${skeleton("cell")}</div>`).join("")}</div>
+      </section><aside class="panel skeleton-pos-cart">${skeleton("heading")} ${skeleton("cell")} ${skeleton("cell")} ${skeleton("value")} ${skeleton("search")}</aside></div>
+    </section>`;
+  }
+  if (page === "overview") {
+    return `<section class="loading-surface" role="status" aria-label="Loading overview">
+      <span class="visually-hidden">Loading overview…</span>${header}${metrics}
+      <section class="panel skeleton-overview-panel" aria-hidden="true">${skeleton("heading")} ${skeleton("copy")}${rows}</section>
+    </section>`;
+  }
+  return `<section class="loading-surface" role="status" aria-label="Loading ${escapeHtml(pageMetaTitle(page))}">
+    <span class="visually-hidden">Loading ${escapeHtml(pageMetaTitle(page))}…</span>${header}${table}
+  </section>`;
 }
 
 function bindPage(page) {
@@ -742,19 +783,89 @@ function bindInventoryActions() {
 
 let posCart = new Map();
 
+async function loadPosTestCatalog() {
+  const categories = await data("categories", { name: `eq.${POS_TEST_CATEGORY}` });
+  const category = categories[0] || (await insertRecord("categories", {
+    business_id: membership.business_id,
+    name: POS_TEST_CATEGORY,
+  }))[0];
+
+  for (const sample of POS_TEST_PRODUCTS) {
+    const existingProducts = await data("products", { base_sku: `eq.${sample.baseSku}` });
+    const product = existingProducts[0] || (await insertRecord("products", {
+      business_id: membership.business_id,
+      category_id: category.id,
+      name: sample.name,
+      base_sku: sample.baseSku,
+      description: sample.description,
+    }))[0];
+
+    for (const sampleVariant of sample.variants) {
+      const existingVariants = await data("product_variants", { sku: `eq.${sampleVariant.sku}` });
+      const variant = existingVariants[0] || (await insertRecord("product_variants", {
+        business_id: membership.business_id,
+        product_id: product.id,
+        sku: sampleVariant.sku,
+        size: sampleVariant.size,
+        colour: sampleVariant.colour,
+        retail_price: sampleVariant.retailPrice,
+        cost_price: sampleVariant.costPrice,
+      }))[0];
+      const balances = await data("inventory_balances", {
+        variant_id: `eq.${variant.id}`,
+        location_id: `eq.${location.id}`,
+      });
+      const currentQuantity = Number(balances[0]?.quantity || 0);
+      const replenishment = POS_TEST_STOCK_TARGET - currentQuantity;
+      if (replenishment > 0) {
+        await rpc("adjust_inventory", {
+          p_business_id: membership.business_id,
+          p_location_id: location.id,
+          p_variant_id: variant.id,
+          p_quantity_delta: replenishment,
+          p_reason: "POS test sample stock",
+        });
+      }
+    }
+  }
+}
+
 function bindPosActions() {
   posCart = new Map();
+  document.querySelector("#load-pos-test-data")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    button.textContent = "Loading test catalog…";
+    try {
+      await loadPosTestCatalog();
+      await renderPage();
+      toast("POS test catalog ready with sample stock");
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = "Load / restore POS test catalog";
+      toast(userFacingError(error), "error");
+    }
+  });
   const search = document.querySelector("#pos-search");
   search?.addEventListener("input", async () => {
-    const variants = await data("product_variants", { select:"*", is_active:"eq.true", order:"sku.asc" });
-    const balances = await data("inventory_balances", { select:"*", location_id:`eq.${location.id}` });
-    const balanceMap = new Map(balances.map((item)=>[item.variant_id,item.quantity]));
-    document.querySelector("#pos-catalog").innerHTML = renderPosCatalog(
-      variants.filter((variant)=>(balanceMap.get(variant.id)??0)>0),
-      balanceMap,
-      search.value,
-    );
-    bindPosCatalog();
+    try {
+      const [variants, balances, products] = await Promise.all([
+        data("product_variants", { select:"*", is_active:"eq.true", order:"sku.asc" }),
+        data("inventory_balances", { select:"*", location_id:`eq.${location.id}` }),
+        data("products", { select:"id,name" }),
+      ]);
+      const balanceMap = new Map(balances.map((item)=>[item.variant_id,item.quantity]));
+      const productNames = new Map(products.map((product)=>[product.id,product.name]));
+      document.querySelector("#pos-catalog").innerHTML = renderPosCatalog(
+        variants.filter((variant)=>(balanceMap.get(variant.id)??0)>0),
+        balanceMap,
+        productNames,
+        search.value,
+      );
+      bindPosCatalog();
+    } catch (error) {
+      toast(userFacingError(error), "error");
+    }
   });
   bindPosCatalog();
   document.querySelector("#pos-discount")?.addEventListener("input", updatePosTotal);
@@ -800,6 +911,7 @@ function bindPosCatalog() {
     posCart.set(id, {
       id,
       sku:button.dataset.posSku,
+      productName:button.dataset.posProduct,
       price:Number(button.dataset.posPrice),
       quantity:(existing?.quantity || 0)+1,
     });
@@ -813,7 +925,7 @@ function renderPosCart() {
   if (!posCart.size) {
     container.innerHTML = `<p class="empty-cell">No items in this sale.</p>`;
   } else {
-    container.innerHTML = [...posCart.values()].map((item)=>`<div class="cart-row"><div><strong>${escapeHtml(item.sku)}</strong><small>${formatCurrency(item.price)} each</small></div><div class="cart-quantity"><button type="button" data-cart-minus="${item.id}" aria-label="Decrease quantity">−</button><span>${item.quantity}</span><button type="button" data-cart-plus="${item.id}" aria-label="Increase quantity">+</button></div></div>`).join("");
+    container.innerHTML = [...posCart.values()].map((item)=>`<div class="cart-row"><div><strong>${escapeHtml(item.productName)}</strong><small>${escapeHtml(item.sku)} · ${formatCurrency(item.price)} each</small></div><div class="cart-quantity"><button type="button" data-cart-minus="${item.id}" aria-label="Decrease quantity">−</button><span>${item.quantity}</span><button type="button" data-cart-plus="${item.id}" aria-label="Increase quantity">+</button></div></div>`).join("");
   }
   container.querySelectorAll("[data-cart-minus]").forEach((button)=>button.addEventListener("click",()=>{
     const item = posCart.get(button.dataset.cartMinus);
@@ -835,6 +947,8 @@ function updatePosTotal() {
   const total = Math.max(subtotal-discount,0);
   document.querySelector("#pos-total").textContent = formatCurrency(total);
   document.querySelector("#complete-sale").disabled = posCart.size === 0;
+  const testCatalogButton = document.querySelector("#load-pos-test-data");
+  if (testCatalogButton) testCatalogButton.disabled = posCart.size > 0;
 }
 
 function bindPurchasingActions() {
@@ -969,7 +1083,7 @@ function openSystemGuide() {
     ["Overview", "Shows live counts and current shop activity. Its figures come from Supabase records; it does not use illustrative business totals."],
     ["Products", "Creates and edits the main catalogue record, base SKU, category, description and private clothing image. Product variants have separate SKUs, sizes, colours and prices."],
     ["Inventory", "Tracks stock by product variant and stock location. Managers can create audited adjustments; every change is written to the append-only inventory movements ledger."],
-    ["POS", "Builds a sales basket, checks available quantity and calls the server-confirmed complete_sale transaction. The server rechecks stock, payment totals, stock changes and receipt issuance; the browser cannot confirm a sale by itself."],
+    ["POS", "Builds a sales basket, checks available quantity and calls the server-confirmed complete_sale transaction. Owners and managers can load clearly marked fictional POS test products with audited opening stock; loading them does not create sales."],
     ["Purchasing", "Creates supplier purchase orders, order lines and delivery receipts. Partial receiving updates the order and stock once per server-confirmed goods receipt."],
     ["Receipts", "Shows completed or refunded server-issued receipts. RetailOS generates a downloadable PDF and supports opening the document for printing."],
     ["Customers", "Stores customer names and contact details under the current business. Access is limited by RLS and the customer can be added, edited or deleted according to role."],
@@ -1100,6 +1214,8 @@ function bindAssistantActions() {
 }
 
 async function initialize() {
+  main.setAttribute("aria-busy", "true");
+  main.innerHTML = pageSkeleton("overview");
   const config = await api("/api/v1/config");
   supabase = window.supabase.createClient(config.supabase_url, config.supabase_anon_key);
   const initial = await supabase.auth.getSession();
@@ -1156,6 +1272,7 @@ function openCommandMenu() {
 }
 
 initialize().catch((error)=>{
+  main.setAttribute("aria-busy", "false");
   main.innerHTML=`<section class="panel error-state"><h1>RetailOS could not start</h1><p>The app could not connect to its secure services. Please try again.</p><button class="button secondary" type="button" onclick="location.reload()">Try again</button></section>`;
 });
 
